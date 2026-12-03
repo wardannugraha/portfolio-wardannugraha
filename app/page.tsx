@@ -9,6 +9,7 @@ import SkillsGrid from "@/components/SkillsGrid";
 import PhotographyShowcase from "@/components/PhotographyShowcase";
 import CommunityImpact from "@/components/CommunityImpact";
 import TiltCard from "@/components/TiltCard";
+import SectionHeader from "@/components/SectionHeader";
 
 // Fallback mock data in case the database is not seeded or encounters a connection issue
 const FALLBACK_MEDIA = [
@@ -304,15 +305,12 @@ export default async function Home() {
         {/* Soft background glow */}
         <div className="absolute top-1/4 right-1/4 w-[400px] h-[400px] bg-violet-600/[0.04] dark:bg-violet-600/[0.03] rounded-full blur-[140px] pointer-events-none -z-10" />
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-16">
-            <div>
-              <span className="text-xs font-semibold uppercase tracking-wider text-violet-600 dark:text-violet-400">Portfolio</span>
-              <h2 className="text-3xl sm:text-4xl font-bold mt-2 text-zinc-950 dark:text-white">Featured Works</h2>
-            </div>
-            <p className="text-zinc-600 dark:text-zinc-400 max-w-md text-sm sm:text-base font-light">
-              A curated selection of core technology projects and creative design highlights.
-            </p>
-          </div>
+          <SectionHeader
+            eyebrow="Portfolio"
+            title="Featured Works"
+            description="A curated selection of core technology projects and creative design highlights."
+            accent="violet"
+          />
 
           <ProjectShowcase initialProjects={displayProjects} />
         </div>
@@ -331,8 +329,12 @@ export default async function Home() {
               <TiltCard src={displayAboutPhoto} alt={displayAboutName} />
             </div>
             <div className="md:col-span-7 flex flex-col gap-6">
-              <span className="text-xs font-semibold uppercase tracking-wider text-violet-600 dark:text-violet-400">Identity Story</span>
-              <h2 className="text-3xl sm:text-4xl font-bold text-zinc-950 dark:text-white">{displayAboutName}</h2>
+              <SectionHeader
+                eyebrow="Identity Story"
+                title={displayAboutName}
+                accent="violet"
+                layout="stacked"
+              />
               <p className="text-zinc-700 dark:text-zinc-300 font-light leading-relaxed whitespace-pre-line">
                 {displayAboutMe}
               </p>
@@ -351,15 +353,12 @@ export default async function Home() {
         {/* Soft background glow */}
         <div className="absolute bottom-10 right-10 w-[350px] h-[350px] bg-blue-500/[0.04] dark:bg-blue-500/[0.03] rounded-full blur-[120px] pointer-events-none -z-10" />
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-16">
-            <div>
-              <span className="text-xs font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">Education & Certs</span>
-              <h2 className="text-3xl sm:text-4xl font-bold mt-2 text-zinc-950 dark:text-white">Academic & Professional Credentials</h2>
-            </div>
-            <p className="text-zinc-600 dark:text-zinc-400 max-w-md text-sm sm:text-base font-light">
-              Technical verifications, credentials, and certifications validating domain expertise.
-            </p>
-          </div>
+          <SectionHeader
+            eyebrow="Education & Certs"
+            title="Academic & Professional Credentials"
+            description="Technical verifications, credentials, and certifications validating domain expertise."
+            accent="amber"
+          />
 
           <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
             {displayAchievements.slice(0, 4).map((ach) => (
@@ -400,10 +399,13 @@ export default async function Home() {
       {/* Contact Section / Footer */}
       <footer id="contact" className="py-16 border-t border-zinc-200/80 dark:border-white/5 bg-transparent">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 text-center flex flex-col items-center gap-6">
-          <h2 className="text-2xl sm:text-3xl font-bold text-zinc-950 dark:text-white">Let&apos;s Build Something Beautiful Together</h2>
-          <p className="text-zinc-600 dark:text-zinc-400 max-w-md text-sm font-light">
-            Open for freelance opportunities, full-time roles, or collaborating on digital media and web products.
-          </p>
+          <SectionHeader
+            title="Let's Build Something Beautiful Together"
+            description="Open for freelance opportunities, full-time roles, or collaborating on digital media and web products."
+            accent="violet"
+            layout="center"
+            titleClassName="text-2xl sm:text-3xl font-bold"
+          />
           <div className="flex flex-wrap justify-center gap-4 mt-4">
             {parsedContactLinks.map((link, idx) => (
               <a

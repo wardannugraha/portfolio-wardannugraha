@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { X, ZoomIn, Play } from "lucide-react";
 import Image from "next/image";
 import { parseEmbedUrl } from "@/lib/embedParser";
+import SectionHeader from "@/components/SectionHeader";
 
 interface Category {
   id: string;
@@ -131,15 +132,12 @@ export default function PhotographyShowcase({ initialMedia }: PhotographyShowcas
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-16">
-          <div>
-            <span className="text-xs font-semibold uppercase tracking-wider text-rose-600 dark:text-rose-400">Creative Gallery</span>
-            <h2 className="text-3xl sm:text-4xl font-bold mt-2 text-zinc-950 dark:text-white">Creative Media Showcase</h2>
-          </div>
-          <p className="text-zinc-600 dark:text-zinc-400 max-w-md text-sm sm:text-base font-light">
-            A curated showcase of photography, cinematography, and graphic designs expressing visual stories.
-          </p>
-        </div>
+        <SectionHeader
+          eyebrow="Creative Gallery"
+          title="Creative Media Showcase"
+          description="A curated showcase of photography, cinematography, and graphic designs expressing visual stories."
+          accent="rose"
+        />
 
         {/* Tab Filter Pills */}
         <div className="flex flex-wrap justify-center gap-2.5 sm:gap-3 w-full mb-12">

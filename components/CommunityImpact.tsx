@@ -3,6 +3,7 @@
 import { motion } from "framer-motion";
 import { BookOpen, Users, Heart, Award, ArrowUpRight } from "lucide-react";
 import Link from "next/link";
+import SectionHeader from "@/components/SectionHeader";
 
 interface CommunityActivity {
   id: string;
@@ -69,15 +70,12 @@ export default function CommunityImpact({ initialActivities }: CommunityImpactPr
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         {/* Section Header */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-16">
-          <div>
-            <span className="text-xs font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Leadership & Honors</span>
-            <h2 className="text-3xl sm:text-4xl font-bold mt-2 text-zinc-950 dark:text-white">Achievements & Organizations</h2>
-          </div>
-          <p className="text-zinc-600 dark:text-zinc-400 max-w-md text-sm sm:text-base font-light">
-            A history of competition awards, leadership milestones, and active engagement in student and public organizations.
-          </p>
-        </div>
+        <SectionHeader
+          eyebrow="Leadership & Honors"
+          title="Achievements & Organizations"
+          description="A history of competition awards, leadership milestones, and active engagement in student and public organizations."
+          accent="emerald"
+        />
 
         {/* Visual Contributions Timeline / Bento Cards */}
         <motion.div

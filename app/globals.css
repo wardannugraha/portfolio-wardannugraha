@@ -298,6 +298,49 @@ html:not(.dark) .glass-modal {
   }
 }
 
+/* Liquid Wave Text Fill Animation for Section Headers */
+:root {
+  --liquid-title-base: #09090b;
+}
+
+.dark {
+  --liquid-title-base: #ffffff;
+}
+
+@keyframes liquidWaveSlide {
+  0% {
+    background-position-x: 0px, 0px;
+  }
+  100% {
+    background-position-x: 240px, 0px;
+  }
+}
+
+.liquid-wave-text {
+  background-repeat: repeat-x, no-repeat;
+  background-size: 240px 320%, 100% 100%;
+  background-position-x: 0px, 0px;
+  background-position-y: 0%, 0%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: liquidWaveSlide 2.4s linear infinite;
+  transition: background-position-y 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.liquid-wave-group:hover .liquid-wave-text,
+.liquid-wave-group.is-filled .liquid-wave-text {
+  background-position-y: 100%, 0%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .liquid-wave-text {
+    animation: none;
+    transition: none;
+  }
+}
+
 
 
 
