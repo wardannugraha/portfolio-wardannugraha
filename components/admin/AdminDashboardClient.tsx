@@ -5,12 +5,13 @@ import { createPortal } from "react-dom";
 import {
   LayoutDashboard, FileText, Camera, Plus, Trash2, ArrowUpRight, LogOut,
   CheckCircle, Check, Loader2, User, Sliders, Trophy, Users, Edit2, X, Play,
-  Bold, Italic, Link, Image, Video, Heading, List, Quote, AlertCircle,
+  Link, AlertCircle,
   ChevronUp, ChevronDown, Menu, ScrollText, Sparkles, GripVertical,
-  Search, Copy, Eye, UploadCloud, ExternalLink
+  Search, Copy, UploadCloud, ExternalLink
 } from "lucide-react";
 import { parseEmbedUrl } from "@/lib/embedParser";
 import ThemeToggle from "@/components/ThemeToggle";
+import RichArticleEditor from "@/components/admin/RichArticleEditor";
 
 interface Category {
   id: string;
@@ -126,10 +127,6 @@ export default function AdminDashboardClient({
   const [achSearchQuery, setAchSearchQuery] = useState("");
   const [commSearchQuery, setCommSearchQuery] = useState("");
 
-  const [projContentTab, setProjContentTab] = useState<"write" | "preview">("write");
-  const [achContentTab, setAchContentTab] = useState<"write" | "preview">("write");
-  const [commContentTab, setCommContentTab] = useState<"write" | "preview">("write");
-
   const [isDraggingProjImage, setIsDraggingProjImage] = useState(false);
   const [isDraggingMediaCover, setIsDraggingMediaCover] = useState(false);
   const [isDraggingAboutPhoto, setIsDraggingAboutPhoto] = useState(false);
@@ -166,30 +163,6 @@ export default function AdminDashboardClient({
   const [projTitle, setProjTitle] = useState("");
   const [projDesc, setProjDesc] = useState("");
   const [projContent, setProjContent] = useState("");
-  const contentRef = useRef<HTMLTextAreaElement>(null);
-
-  const insertAtCursor = (insertedText: string) => {
-    const textarea = contentRef.current;
-    if (!textarea) {
-      setProjContent(prev => prev + insertedText);
-      return;
-    }
-    const startPos = textarea.selectionStart;
-    const endPos = textarea.selectionEnd;
-
-    setProjContent(prev => {
-      const beforeText = prev.substring(0, startPos);
-      const afterText = prev.substring(endPos, prev.length);
-      return beforeText + insertedText + afterText;
-    });
-
-    // Keep focus and position cursor after inserted text
-    setTimeout(() => {
-      textarea.focus();
-      const newCursorPos = startPos + insertedText.length;
-      textarea.setSelectionRange(newCursorPos, newCursorPos);
-    }, 50);
-  };
   const [projImage, setProjImage] = useState("");
   const [projCatId, setProjCatId] = useState(categories[0]?.id || "");
   const [projDemo, setProjDemo] = useState("");
@@ -340,31 +313,7 @@ export default function AdminDashboardClient({
   const [achContent, setAchContent] = useState("");
   const [achLinks, setAchLinks] = useState<{ label: string; url: string; icon: string }[]>([]);
   const [uploadingAchImage, setUploadingAchImage] = useState(false);
-  const achContentRef = useRef<HTMLTextAreaElement>(null);
   const [editingAchId, setEditingAchId] = useState<string | null>(null);
-
-  const insertAtAchCursor = (insertedText: string) => {
-    const textarea = achContentRef.current;
-    if (!textarea) {
-      setAchContent(prev => prev + insertedText);
-      return;
-    }
-    const startPos = textarea.selectionStart;
-    const endPos = textarea.selectionEnd;
-
-    setAchContent(prev => {
-      const beforeText = prev.substring(0, startPos);
-      const afterText = prev.substring(endPos, prev.length);
-      return beforeText + insertedText + afterText;
-    });
-
-    // Keep focus and position cursor after inserted text
-    setTimeout(() => {
-      textarea.focus();
-      const newCursorPos = startPos + insertedText.length;
-      textarea.setSelectionRange(newCursorPos, newCursorPos);
-    }, 50);
-  };
 
   // Community Activity Form States
   const [community, setCommunity] = useState<CommunityActivity[]>(initialCommunity);
@@ -381,31 +330,7 @@ export default function AdminDashboardClient({
   const [commContent, setCommContent] = useState("");
   const [commLinks, setCommLinks] = useState<{ label: string; url: string; icon: string }[]>([]);
   const [uploadingCommImage, setUploadingCommImage] = useState(false);
-  const commContentRef = useRef<HTMLTextAreaElement>(null);
   const [editingCommId, setEditingCommId] = useState<string | null>(null);
-
-  const insertAtCommCursor = (insertedText: string) => {
-    const textarea = commContentRef.current;
-    if (!textarea) {
-      setCommContent(prev => prev + insertedText);
-      return;
-    }
-    const startPos = textarea.selectionStart;
-    const endPos = textarea.selectionEnd;
-
-    setCommContent(prev => {
-      const beforeText = prev.substring(0, startPos);
-      const afterText = prev.substring(endPos, prev.length);
-      return beforeText + insertedText + afterText;
-    });
-
-    // Keep focus and position cursor after inserted text
-    setTimeout(() => {
-      textarea.focus();
-      const newCursorPos = startPos + insertedText.length;
-      textarea.setSelectionRange(newCursorPos, newCursorPos);
-    }, 50);
-  };
 
   // Sorting Helpers
   const sortProjects = (list: Project[]) => {
@@ -829,7 +754,11 @@ export default function AdminDashboardClient({
     setCommOrder(0);
   };
 
-  const uploadFilesList = async (files: File[], target: "project" | "media" | "about" | "content" | "mediaCover" | "achievement" | "achContent" | "community" | "commContent") => {
+  const uploadFilesList = async (
+    files: File[],
+    target: "project" | "media" | "about" | "content" | "mediaCover" | "achievement" | "achContent" | "community" | "commContent",
+    onUploadedUrl?: (url: string) => void
+  ) => {
     if (!files || files.length === 0) return;
 
     if (target === "project") setUploadingProjImage(true);
@@ -868,16 +797,18 @@ export default function AdminDashboardClient({
         const data = await res.json();
         if (res.ok && data.success) {
           uploadSuccessCount++;
-          if (target === "project") {
+          if (onUploadedUrl) {
+            onUploadedUrl(data.url);
+          } else if (target === "project") {
             setProjImage(data.url);
           } else if (target === "about") {
             setAboutPhoto(data.url);
           } else if (target === "content") {
-            insertAtCursor(`\n![Image](${data.url})\n`);
+            setProjContent((prev) => prev + `\n![Image](${data.url})\n`);
           } else if (target === "achContent") {
-            insertAtAchCursor(`\n![Image](${data.url})\n`);
+            setAchContent((prev) => prev + `\n![Image](${data.url})\n`);
           } else if (target === "commContent") {
-            insertAtCommCursor(`\n![Image](${data.url})\n`);
+            setCommContent((prev) => prev + `\n![Image](${data.url})\n`);
           } else if (target === "achievement") {
             setAchImage(data.url);
           } else if (target === "community") {
@@ -1972,7 +1903,7 @@ export default function AdminDashboardClient({
                 resetProjectForm();
               }}
               title={editingProjId ? "Edit Project" : "Add New Project"}
-              maxWidthClass="max-w-4xl"
+              maxWidthClass="max-w-5xl"
             >
               <form onSubmit={handleAddProject} className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8">
                 <div className="space-y-6">
@@ -2084,238 +2015,6 @@ export default function AdminDashboardClient({
                         })}
                       </div>
                     </div>
-                  </div>
-
-                  {/* Markdown Editor */}
-                  <div>
-                    <div className="flex flex-wrap justify-between items-center gap-2 mb-2">
-                      <div className="flex items-center gap-2">
-                        <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-700 dark:text-zinc-400">
-                          Rich Case Study Markdown
-                        </label>
-                        <div className="inline-flex items-center bg-zinc-200/80 dark:bg-white/10 rounded-lg p-0.5 text-xs">
-                          <button
-                            type="button"
-                            onClick={() => setProjContentTab("write")}
-                            className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all ${
-                              projContentTab === "write"
-                                ? "bg-white dark:bg-zinc-800 text-zinc-950 dark:text-white shadow-sm"
-                                : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"
-                            }`}
-                          >
-                            Write
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setProjContentTab("preview")}
-                            className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all flex items-center gap-1 ${
-                              projContentTab === "preview"
-                                ? "bg-white dark:bg-zinc-800 text-zinc-950 dark:text-white shadow-sm"
-                                : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"
-                            }`}
-                          >
-                            <Eye className="w-3 h-3" />
-                            Preview
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="flex gap-3">
-                        <label className="text-[10px] font-semibold uppercase tracking-wider text-violet-600 dark:text-violet-400 hover:underline flex items-center gap-1 cursor-pointer">
-                          {uploadingContentImage ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          ) : (
-                            <Plus className="w-3.5 h-3.5" />
-                          )}
-                          <span>Upload & Insert</span>
-                          <input
-                            type="file"
-                            accept="image/*"
-                            multiple
-                            className="hidden"
-                            onChange={(e) => handleFileUpload(e, "content")}
-                            disabled={uploadingContentImage}
-                          />
-                        </label>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setOnSelectAsset(() => (url: string) => {
-                              insertAtCursor(`\n![Image](${url})\n`);
-                            });
-                            setIsAssetPickerOpen(true);
-                          }}
-                          className="text-[10px] font-semibold uppercase tracking-wider text-violet-600 dark:text-violet-400 hover:underline flex items-center gap-1 cursor-pointer"
-                        >
-                          <Camera className="w-3 h-3" />
-                          <span>Pilih Galeri</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    {projContentTab === "write" ? (
-                      <>
-                        {/* Markdown Editor Toolbar */}
-                        <div className="flex flex-wrap gap-1 p-1.5 bg-zinc-100 dark:bg-white/5 border border-zinc-200 dark:border-white/10 rounded-t-xl">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              openCustomPrompt(
-                                "Insert Image Link",
-                                [
-                                  { name: "url", label: "Image URL *", placeholder: "https://example.com/image.jpg", required: true },
-                                  { name: "alt", label: "Description (Alt Text) - Optional", placeholder: "e.g. Project screenshot" }
-                                ],
-                                (values) => {
-                                  const altText = values.alt || "Image";
-                                  insertAtCursor(`![${altText}](${values.url})`);
-                                }
-                              );
-                            }}
-                            className="px-2 py-1 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-200 dark:hover:bg-white/10 rounded-lg transition-colors flex items-center gap-1 text-[11px] font-semibold cursor-pointer"
-                            title="Insert Image Link"
-                          >
-                            <Image className="w-3 h-3" />
-                            <span className="hidden sm:inline">Image</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              openCustomPrompt(
-                                "Insert Video or Figma Embed",
-                                [
-                                  { name: "url", label: "Embed URL (YouTube, Vimeo, Figma, etc.) *", placeholder: "https://youtube.com/watch?v=...", required: true },
-                                  { name: "title", label: "Media Title - Optional", placeholder: "e.g. Project Demo Video" }
-                                ],
-                                (values) => {
-                                  const mediaTitle = values.title || "Embed Media";
-                                  insertAtCursor(`![${mediaTitle}](${values.url})`);
-                                }
-                              );
-                            }}
-                            className="px-2 py-1 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-200 dark:hover:bg-white/10 rounded-lg transition-colors flex items-center gap-1 text-[11px] font-semibold cursor-pointer"
-                            title="Insert Video or Figma Embed"
-                          >
-                            <Video className="w-3 h-3" />
-                            <span className="hidden sm:inline">Embed</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              openCustomPrompt(
-                                "Insert Text Link",
-                                [
-                                  { name: "url", label: "Link URL *", placeholder: "https://example.com", required: true },
-                                  { name: "text", label: "Link Text *", placeholder: "e.g. Visit Website", required: true }
-                                ],
-                                (values) => {
-                                  insertAtCursor(`[${values.text}](${values.url})`);
-                                }
-                              );
-                            }}
-                            className="px-2 py-1 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-200 dark:hover:bg-white/10 rounded-lg transition-colors flex items-center gap-1 text-[11px] font-semibold cursor-pointer"
-                            title="Insert Text Link"
-                          >
-                            <Link className="w-3 h-3" />
-                            <span className="hidden sm:inline">Link</span>
-                          </button>
-
-                          <div className="w-px h-4 bg-zinc-300 dark:bg-white/10 mx-1 align-self-center" />
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const textarea = contentRef.current;
-                              if (textarea) {
-                                const start = textarea.selectionStart;
-                                const end = textarea.selectionEnd;
-                                const selected = projContent.substring(start, end);
-                                if (selected) {
-                                  insertAtCursor(`**${selected}**`);
-                                } else {
-                                  insertAtCursor(`**Bold Text**`);
-                                }
-                              } else {
-                                insertAtCursor(`**Bold Text**`);
-                              }
-                            }}
-                            className="p-1 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-200 dark:hover:bg-white/10 rounded-lg transition-colors flex items-center justify-center font-bold cursor-pointer"
-                            title="Bold text"
-                          >
-                            <Bold className="w-3 h-3" />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const textarea = contentRef.current;
-                              if (textarea) {
-                                const start = textarea.selectionStart;
-                                const end = textarea.selectionEnd;
-                                const selected = projContent.substring(start, end);
-                                if (selected) {
-                                  insertAtCursor(`*${selected}*`);
-                                } else {
-                                  insertAtCursor(`*Italic Text*`);
-                                }
-                              } else {
-                                insertAtCursor(`*Italic Text*`);
-                              }
-                            }}
-                            className="p-1 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-200 dark:hover:bg-white/10 rounded-lg transition-colors flex items-center justify-center italic cursor-pointer"
-                            title="Italic text"
-                          >
-                            <Italic className="w-3 h-3" />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              insertAtCursor(`\n### `);
-                            }}
-                            className="p-1 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-200 dark:hover:bg-white/10 rounded-lg transition-colors flex items-center justify-center font-bold cursor-pointer"
-                            title="Heading 3"
-                          >
-                            <Heading className="w-3 h-3" />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              insertAtCursor(`\n- `);
-                            }}
-                            className="p-1 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-200 dark:hover:bg-white/10 rounded-lg transition-colors flex items-center justify-center cursor-pointer"
-                            title="Bullet List"
-                          >
-                            <List className="w-3 h-3" />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              insertAtCursor(`\n> `);
-                            }}
-                            className="p-1 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-200 dark:hover:bg-white/10 rounded-lg transition-colors flex items-center justify-center cursor-pointer"
-                            title="Quote"
-                          >
-                            <Quote className="w-3 h-3" />
-                          </button>
-                        </div>
-
-                        <textarea
-                          ref={contentRef}
-                          rows={8} value={projContent} onChange={e => setProjContent(e.target.value)}
-                          placeholder="Case study or full markdown content..."
-                          className="w-full px-5 py-3.5 rounded-b-xl bg-zinc-50 dark:bg-white/5 border border-zinc-200 dark:border-white/10 border-t-0 focus:border-violet-500 focus:bg-white dark:focus:bg-white/[0.07] outline-none text-zinc-900 dark:text-white placeholder:text-zinc-400 dark:placeholder:text-zinc-500 text-sm transition-all duration-200 resize-y"
-                        />
-                      </>
-                    ) : (
-                      <div className="w-full min-h-[220px] max-h-[360px] overflow-y-auto px-5 py-4 rounded-xl bg-zinc-50 dark:bg-white/[0.02] border border-zinc-200 dark:border-white/10 text-sm">
-                        {renderAdminMarkdownPreview(projContent)}
-                      </div>
-                    )}
                   </div>
                 </div>
 
@@ -2486,6 +2185,25 @@ export default function AdminDashboardClient({
                       Featured Project (Highlight on homepage)
                     </label>
                   </div>
+                </div>
+
+                {/* Full-Width Rich Article Editor */}
+                <div className="lg:col-span-2 pt-2">
+                  <RichArticleEditor
+                    label="Rich Case Study Markdown"
+                    value={projContent}
+                    onChange={setProjContent}
+                    placeholder="Tulis studi kasus, proses pengerjaan, hasil, atau sisipkan gambar & video embed di sini..."
+                    isUploading={uploadingContentImage}
+                    onUploadImages={(files, insertAtCaret) =>
+                      uploadFilesList(files, "content", (url) => insertAtCaret(`\n![Image](${url})\n`))
+                    }
+                    onOpenGallery={(insertAtCaret) => {
+                      setOnSelectAsset(() => (url: string) => insertAtCaret(`\n![Image](${url})\n`));
+                      setIsAssetPickerOpen(true);
+                    }}
+                    onOpenPrompt={openCustomPrompt}
+                  />
                 </div>
 
                 {/* Project Action Links Builder */}
@@ -4165,6 +3883,7 @@ export default function AdminDashboardClient({
                 resetAchForm();
               }}
               title={editingAchId ? "Edit Credential" : "Add New Credential"}
+              maxWidthClass="max-w-5xl"
             >
               <form onSubmit={handleAddAchievement} className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8">
                 <div className="space-y-6">
@@ -4210,6 +3929,9 @@ export default function AdminDashboardClient({
                     />
                     <p className="text-[10px] text-zinc-500 mt-1">Nilai lebih kecil (misal: 0, 1, 2) akan ditampilkan lebih dulu/di sebelah kiri.</p>
                   </div>
+                </div>
+
+                <div className="space-y-6">
                   {/* Certificate Image Field with file upload selector & Drag & Drop */}
                   <div>
                     <div className="flex items-center justify-between mb-2">
@@ -4296,7 +4018,7 @@ export default function AdminDashboardClient({
                           </div>
                         </div>
                       ) : (
-                        <div className="py-4 flex flex-col items-center justify-center gap-2">
+                        <div className="py-6 flex flex-col items-center justify-center gap-2">
                           <div className="w-10 h-10 rounded-full bg-violet-500/10 text-violet-600 dark:text-violet-400 flex items-center justify-center">
                             <UploadCloud className="w-5 h-5" />
                           </div>
@@ -4333,237 +4055,23 @@ export default function AdminDashboardClient({
                   </div>
                 </div>
 
-                <div className="space-y-6">
-                  {/* Markdown Editor Toolbar */}
-                  <div>
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
-                      <div className="flex items-center gap-3">
-                        <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-700 dark:text-zinc-400">
-                          Rich Content / Details Page Markdown
-                        </label>
-                        <div className="inline-flex items-center bg-zinc-200/80 dark:bg-white/10 rounded-lg p-0.5 text-xs">
-                          <button
-                            type="button"
-                            onClick={() => setAchContentTab("write")}
-                            className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all ${
-                              achContentTab === "write"
-                                ? "bg-white dark:bg-zinc-800 text-zinc-950 dark:text-white shadow-sm"
-                                : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"
-                            }`}
-                          >
-                            Write
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setAchContentTab("preview")}
-                            className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all flex items-center gap-1 ${
-                              achContentTab === "preview"
-                                ? "bg-white dark:bg-zinc-800 text-zinc-950 dark:text-white shadow-sm"
-                                : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"
-                            }`}
-                          >
-                            <Eye className="w-3 h-3" />
-                            Preview
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="flex gap-3">
-                        <label className="text-[10px] font-semibold uppercase tracking-wider text-violet-600 dark:text-violet-400 hover:underline flex items-center gap-1 cursor-pointer">
-                          {uploadingContentImage ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          ) : (
-                            <Plus className="w-3.5 h-3.5" />
-                          )}
-                          <span>Upload & Insert</span>
-                          <input
-                            type="file"
-                            accept="image/*"
-                            multiple
-                            className="hidden"
-                            onChange={(e) => handleFileUpload(e, "achContent")}
-                            disabled={uploadingContentImage}
-                          />
-                        </label>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setOnSelectAsset(() => (url: string) => {
-                              insertAtAchCursor(`\n![Image](${url})\n`);
-                            });
-                            setIsAssetPickerOpen(true);
-                          }}
-                          className="text-[10px] font-semibold uppercase tracking-wider text-violet-600 dark:text-violet-400 hover:underline flex items-center gap-1 cursor-pointer"
-                        >
-                          <Camera className="w-3 h-3" />
-                          <span>Pilih Galeri</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    {achContentTab === "write" ? (
-                      <div className="flex flex-col">
-                      <div className="flex flex-wrap gap-1 p-1.5 bg-zinc-100 dark:bg-white/5 border border-zinc-200 dark:border-white/10 rounded-t-xl">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            openCustomPrompt(
-                              "Insert Image Link",
-                              [
-                                { name: "url", label: "Image URL *", placeholder: "https://example.com/image.jpg", required: true },
-                                { name: "alt", label: "Description (Alt Text) - Optional", placeholder: "e.g. Certificate preview" }
-                              ],
-                              (values) => {
-                                const altText = values.alt || "Image";
-                                insertAtAchCursor(`![${altText}](${values.url})`);
-                              }
-                            );
-                          }}
-                          className="px-2 py-1 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-200 dark:hover:bg-white/10 rounded-lg transition-colors flex items-center gap-1 text-[11px] font-semibold cursor-pointer"
-                          title="Insert Image Link"
-                        >
-                          <Image className="w-3 h-3" />
-                          <span className="hidden sm:inline">Image</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            openCustomPrompt(
-                              "Insert Video or Figma Embed",
-                              [
-                                { name: "url", label: "Embed URL (YouTube, Figma, etc.) *", placeholder: "https://youtube.com/watch?v=...", required: true },
-                                { name: "title", label: "Media Title - Optional", placeholder: "e.g. Credential Demo Video" }
-                              ],
-                              (values) => {
-                                const mediaTitle = values.title || "Embed Media";
-                                insertAtAchCursor(`![${mediaTitle}](${values.url})`);
-                              }
-                            );
-                          }}
-                          className="px-2 py-1 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-200 dark:hover:bg-white/10 rounded-lg transition-colors flex items-center gap-1 text-[11px] font-semibold cursor-pointer"
-                          title="Insert Video or Figma Embed"
-                        >
-                          <Video className="w-3 h-3" />
-                          <span className="hidden sm:inline">Embed</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            openCustomPrompt(
-                              "Insert Text Link",
-                              [
-                                { name: "url", label: "Link URL *", placeholder: "https://example.com", required: true },
-                                { name: "text", label: "Link Text *", placeholder: "e.g. Verify Certificate", required: true }
-                              ],
-                              (values) => {
-                                insertAtAchCursor(`[${values.text}](${values.url})`);
-                              }
-                            );
-                          }}
-                          className="px-2 py-1 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-200 dark:hover:bg-white/10 rounded-lg transition-colors flex items-center gap-1 text-[11px] font-semibold cursor-pointer"
-                          title="Insert Text Link"
-                        >
-                          <Link className="w-3 h-3" />
-                          <span className="hidden sm:inline">Link</span>
-                        </button>
-
-                        <div className="w-px h-4 bg-zinc-300 dark:bg-white/10 mx-1 align-self-center" />
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const textarea = achContentRef.current;
-                            if (textarea) {
-                              const start = textarea.selectionStart;
-                              const end = textarea.selectionEnd;
-                              const selected = achContent.substring(start, end);
-                              if (selected) {
-                                insertAtAchCursor(`**${selected}**`);
-                              } else {
-                                insertAtAchCursor(`**Bold Text**`);
-                              }
-                            } else {
-                              insertAtAchCursor(`**Bold Text**`);
-                            }
-                          }}
-                          className="p-1 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-200 dark:hover:bg-white/10 rounded-lg transition-colors flex items-center justify-center font-bold cursor-pointer"
-                          title="Bold text"
-                        >
-                          <Bold className="w-3 h-3" />
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const textarea = achContentRef.current;
-                            if (textarea) {
-                              const start = textarea.selectionStart;
-                              const end = textarea.selectionEnd;
-                              const selected = achContent.substring(start, end);
-                              if (selected) {
-                                insertAtAchCursor(`*${selected}*`);
-                              } else {
-                                insertAtAchCursor(`*Italic Text*`);
-                              }
-                            } else {
-                              insertAtAchCursor(`*Italic Text*`);
-                            }
-                          }}
-                          className="p-1 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-200 dark:hover:bg-white/10 rounded-lg transition-colors flex items-center justify-center italic cursor-pointer"
-                          title="Italic text"
-                        >
-                          <Italic className="w-3 h-3" />
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            insertAtAchCursor(`\n### `);
-                          }}
-                          className="p-1 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-200 dark:hover:bg-white/10 rounded-lg transition-colors flex items-center justify-center font-bold cursor-pointer"
-                          title="Heading 3"
-                        >
-                          <Heading className="w-3 h-3" />
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            insertAtAchCursor(`\n- `);
-                          }}
-                          className="p-1 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-200 dark:hover:bg-white/10 rounded-lg transition-colors flex items-center justify-center cursor-pointer"
-                          title="Bullet List"
-                        >
-                          <List className="w-3 h-3" />
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            insertAtAchCursor(`\n> `);
-                          }}
-                          className="p-1 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-200 dark:hover:bg-white/10 rounded-lg transition-colors flex items-center justify-center cursor-pointer"
-                          title="Quote"
-                        >
-                          <Quote className="w-3 h-3" />
-                        </button>
-                      </div>
-
-                      <textarea
-                        ref={achContentRef}
-                        rows={8} value={achContent} onChange={e => setAchContent(e.target.value)}
-                        placeholder="Detailed certification history, verified competence, markdown story, or images..."
-                        className="w-full px-5 py-3.5 rounded-b-xl bg-zinc-50 dark:bg-white/5 border border-zinc-200 dark:border-white/10 border-t-0 focus:border-violet-500 focus:bg-white dark:focus:bg-white/[0.07] outline-none text-zinc-900 dark:text-white placeholder:text-zinc-400 dark:placeholder:text-zinc-500 text-sm transition-all duration-200 resize-y"
-                      />
-                    </div>
-                  ) : (
-                    <div className="w-full min-h-[220px] max-h-[360px] overflow-y-auto px-5 py-4 rounded-xl bg-zinc-50 dark:bg-white/[0.02] border border-zinc-200 dark:border-white/10 text-sm">
-                      {renderAdminMarkdownPreview(achContent)}
-                    </div>
-                  )}
-                  </div>
+                {/* Full-Width Rich Article Editor */}
+                <div className="lg:col-span-2 pt-2">
+                  <RichArticleEditor
+                    label="Rich Content / Details Page Markdown"
+                    value={achContent}
+                    onChange={setAchContent}
+                    placeholder="Tulis detail sertifikasi, pencapaian, cerita lomba, atau sisipkan foto & bukti pendukung di sini..."
+                    isUploading={uploadingContentImage}
+                    onUploadImages={(files, insertAtCaret) =>
+                      uploadFilesList(files, "achContent", (url) => insertAtCaret(`\n![Image](${url})\n`))
+                    }
+                    onOpenGallery={(insertAtCaret) => {
+                      setOnSelectAsset(() => (url: string) => insertAtCaret(`\n![Image](${url})\n`));
+                      setIsAssetPickerOpen(true);
+                    }}
+                    onOpenPrompt={openCustomPrompt}
+                  />
                 </div>
 
                 {/* Achievement Dynamic Links Builder */}
@@ -4940,6 +4448,7 @@ export default function AdminDashboardClient({
                 resetCommForm();
               }}
               title={editingCommId ? "Edit Activity" : "Add New Activity"}
+              maxWidthClass="max-w-5xl"
             >
               <form onSubmit={handleAddCommunity} className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8">
                 <div className="space-y-6">
@@ -4967,23 +4476,36 @@ export default function AdminDashboardClient({
                       className="w-full px-5 py-3.5 rounded-xl bg-zinc-100 dark:bg-white/5 border border-zinc-200 dark:border-white/10 hover:border-zinc-300 dark:hover:border-white/20 focus:border-violet-500 focus:bg-white dark:focus:bg-white/[0.07] outline-none text-zinc-900 dark:text-white placeholder:text-zinc-400 dark:placeholder:text-zinc-500 text-sm transition-all duration-200"
                     />
                   </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-700 dark:text-zinc-400 mb-2">Date / Year Range *</label>
+                      <input
+                        type="text" required value={commDateRange} onChange={e => setCommDateRange(e.target.value)}
+                        placeholder="2023 - 2024 or 2024"
+                        className="w-full px-5 py-3.5 rounded-xl bg-zinc-100 dark:bg-white/5 border border-zinc-200 dark:border-white/10 hover:border-zinc-300 dark:hover:border-white/20 focus:border-violet-500 focus:bg-white dark:focus:bg-white/[0.07] outline-none text-zinc-900 dark:text-white placeholder:text-zinc-400 dark:placeholder:text-zinc-500 text-sm transition-all duration-200"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-700 dark:text-zinc-400 mb-2">Order (Urutan)</label>
+                      <input
+                        type="number" value={commOrder} onChange={e => setCommOrder(Number(e.target.value))}
+                        placeholder="0"
+                        className="w-full px-5 py-3.5 rounded-xl bg-zinc-100 dark:bg-white/5 border border-zinc-200 dark:border-white/10 hover:border-zinc-300 dark:hover:border-white/20 focus:border-violet-500 focus:bg-white dark:focus:bg-white/[0.07] outline-none text-zinc-900 dark:text-white placeholder:text-zinc-400 dark:placeholder:text-zinc-500 text-sm transition-all duration-200"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-6">
                   <div>
-                    <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-700 dark:text-zinc-400 mb-2">Date / Year Range *</label>
-                    <input
-                      type="text" required value={commDateRange} onChange={e => setCommDateRange(e.target.value)}
-                      placeholder="2023 - 2024 or 2024"
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-700 dark:text-zinc-400 mb-2">Short Description</label>
+                    <textarea
+                      rows={3} value={commDesc} onChange={e => setCommDesc(e.target.value)}
+                      placeholder="Detailed responsibilities, achievements, and impact..."
                       className="w-full px-5 py-3.5 rounded-xl bg-zinc-100 dark:bg-white/5 border border-zinc-200 dark:border-white/10 hover:border-zinc-300 dark:hover:border-white/20 focus:border-violet-500 focus:bg-white dark:focus:bg-white/[0.07] outline-none text-zinc-900 dark:text-white placeholder:text-zinc-400 dark:placeholder:text-zinc-500 text-sm transition-all duration-200"
                     />
                   </div>
-                  <div>
-                    <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-700 dark:text-zinc-400 mb-2">Order (Urutan Tampilan)</label>
-                    <input
-                      type="number" value={commOrder} onChange={e => setCommOrder(Number(e.target.value))}
-                      placeholder="0"
-                      className="w-full px-5 py-3.5 rounded-xl bg-zinc-100 dark:bg-white/5 border border-zinc-200 dark:border-white/10 hover:border-zinc-300 dark:hover:border-white/20 focus:border-violet-500 focus:bg-white dark:focus:bg-white/[0.07] outline-none text-zinc-900 dark:text-white placeholder:text-zinc-400 dark:placeholder:text-zinc-500 text-sm transition-all duration-200"
-                    />
-                    <p className="text-[10px] text-zinc-500 mt-1">Nilai lebih kecil (misal: 0, 1, 2) akan ditampilkan lebih dulu/di sebelah kiri.</p>
-                  </div>
+
                   {/* Activity Image Field with file upload selector & Drag & Drop */}
                   <div>
                     <div className="flex items-center justify-between mb-2">
@@ -5107,232 +4629,23 @@ export default function AdminDashboardClient({
                   </div>
                 </div>
 
-                <div className="space-y-6">
-                  <div>
-                    <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-700 dark:text-zinc-400 mb-2">Short Description</label>
-                    <textarea
-                      rows={3} value={commDesc} onChange={e => setCommDesc(e.target.value)}
-                      placeholder="Detailed responsibilities, achievements, and impact..."
-                      className="w-full px-5 py-3.5 rounded-xl bg-zinc-100 dark:bg-white/5 border border-zinc-200 dark:border-white/10 hover:border-zinc-300 dark:hover:border-white/20 focus:border-violet-500 focus:bg-white dark:focus:bg-white/[0.07] outline-none text-zinc-900 dark:text-white placeholder:text-zinc-400 dark:placeholder:text-zinc-500 text-sm transition-all duration-200"
-                    />
-                  </div>
-                  {/* Rich Content Markdown Editor */}
-                  <div>
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
-                      <div className="flex items-center gap-3">
-                        <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-700 dark:text-zinc-400">
-                          Rich Content / Details Page Markdown
-                        </label>
-                        <div className="inline-flex items-center bg-zinc-200/80 dark:bg-white/10 rounded-lg p-0.5 text-xs">
-                          <button
-                            type="button"
-                            onClick={() => setCommContentTab("write")}
-                            className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all ${
-                              commContentTab === "write"
-                                ? "bg-white dark:bg-zinc-800 text-zinc-950 dark:text-white shadow-sm"
-                                : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"
-                            }`}
-                          >
-                            Write
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setCommContentTab("preview")}
-                            className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all flex items-center gap-1 ${
-                              commContentTab === "preview"
-                                ? "bg-white dark:bg-zinc-800 text-zinc-950 dark:text-white shadow-sm"
-                                : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"
-                            }`}
-                          >
-                            <Eye className="w-3 h-3" />
-                            Preview
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="flex gap-3">
-                        <label className="text-[10px] font-semibold uppercase tracking-wider text-violet-600 dark:text-violet-400 hover:underline flex items-center gap-1 cursor-pointer">
-                          {uploadingContentImage ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          ) : (
-                            <Plus className="w-3.5 h-3.5" />
-                          )}
-                          <span>Upload & Insert</span>
-                          <input
-                            type="file"
-                            accept="image/*"
-                            multiple
-                            className="hidden"
-                            onChange={(e) => handleFileUpload(e, "commContent")}
-                            disabled={uploadingContentImage}
-                          />
-                        </label>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setOnSelectAsset(() => (url: string) => {
-                              insertAtCommCursor(`\n![Image](${url})\n`);
-                            });
-                            setIsAssetPickerOpen(true);
-                          }}
-                          className="text-[10px] font-semibold uppercase tracking-wider text-violet-600 dark:text-violet-400 hover:underline flex items-center gap-1 cursor-pointer"
-                        >
-                          <Camera className="w-3.5 h-3.5" />
-                          <span>Pilih Galeri</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    {commContentTab === "write" ? (
-                      <div className="flex flex-col">
-                      <div className="flex flex-wrap gap-1 p-1.5 bg-zinc-100 dark:bg-white/5 border border-zinc-200 dark:border-white/10 rounded-t-xl">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            openCustomPrompt(
-                              "Insert Image Link",
-                              [
-                                { name: "url", label: "Image URL *", placeholder: "https://example.com/image.jpg", required: true },
-                                { name: "alt", label: "Description (Alt Text) - Optional", placeholder: "e.g. Activity preview" }
-                              ],
-                              (values) => {
-                                const altText = values.alt || "Image";
-                                insertAtCommCursor(`![${altText}](${values.url})`);
-                              }
-                            );
-                          }}
-                          className="px-2 py-1 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-200 dark:hover:bg-white/10 rounded-lg transition-colors flex items-center gap-1 text-[11px] font-semibold cursor-pointer"
-                          title="Insert Image Link"
-                        >
-                          <Image className="w-3.5 h-3.5" />
-                          <span className="hidden sm:inline">Image</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            openCustomPrompt(
-                              "Insert Video or Figma Embed",
-                              [
-                                { name: "url", label: "Embed URL (YouTube, Figma, etc.) *", placeholder: "https://youtube.com/watch?v=...", required: true },
-                                { name: "title", label: "Media Title - Optional", placeholder: "e.g. Activity Video" }
-                              ],
-                              (values) => {
-                                const mediaTitle = values.title || "Embed Media";
-                                insertAtCommCursor(`![${mediaTitle}](${values.url})`);
-                              }
-                            );
-                          }}
-                          className="px-2 py-1 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-200 dark:hover:bg-white/10 rounded-lg transition-colors flex items-center gap-1 text-[11px] font-semibold cursor-pointer"
-                          title="Insert Video or Figma Embed"
-                        >
-                          <Video className="w-3.5 h-3.5" />
-                          <span className="hidden sm:inline">Embed</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            openCustomPrompt(
-                              "Insert Text Link",
-                              [
-                                { name: "url", label: "Link URL *", placeholder: "https://example.com", required: true },
-                                { name: "text", label: "Link Text *", placeholder: "e.g. Visit Website", required: true }
-                              ],
-                              (values) => {
-                                insertAtCommCursor(`[${values.text}](${values.url})`);
-                              }
-                            );
-                          }}
-                          className="px-2 py-1 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-200 dark:hover:bg-white/10 rounded-lg transition-colors flex items-center gap-1 text-[11px] font-semibold cursor-pointer"
-                          title="Insert Text Link"
-                        >
-                          <Link className="w-3.5 h-3.5" />
-                          <span className="hidden sm:inline">Link</span>
-                        </button>
-
-                        <div className="w-px h-4 bg-zinc-300 dark:bg-white/10 mx-1 align-self-center" />
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            insertAtCommCursor(`\n**bold text**`);
-                          }}
-                          className="p-1 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-200 dark:hover:bg-white/10 rounded-lg transition-colors flex items-center justify-center font-bold cursor-pointer"
-                          title="Bold Text"
-                        >
-                          <Bold className="w-3.5 h-3.5" />
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            insertAtCommCursor(`\n*italic text*`);
-                          }}
-                          className="p-1 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-200 dark:hover:bg-white/10 rounded-lg transition-colors flex items-center justify-center italic cursor-pointer"
-                          title="Italic Text"
-                        >
-                          <Italic className="w-3.5 h-3.5" />
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            insertAtCommCursor(`\n## `);
-                          }}
-                          className="p-1 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-200 dark:hover:bg-white/10 rounded-lg transition-colors flex items-center justify-center font-bold cursor-pointer"
-                          title="Heading 2"
-                        >
-                          <Heading className="w-3.5 h-3.5" />
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            insertAtCommCursor(`\n### `);
-                          }}
-                          className="p-1 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-200 dark:hover:bg-white/10 rounded-lg transition-colors flex items-center justify-center font-bold cursor-pointer"
-                          title="Heading 3"
-                        >
-                          <Heading className="w-3.5 h-3.5" />
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            insertAtCommCursor(`\n- `);
-                          }}
-                          className="p-1 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-200 dark:hover:bg-white/10 rounded-lg transition-colors flex items-center justify-center cursor-pointer"
-                          title="Bullet List"
-                        >
-                          <List className="w-3.5 h-3.5" />
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            insertAtCommCursor(`\n> `);
-                          }}
-                          className="p-1 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-200 dark:hover:bg-white/10 rounded-lg transition-colors flex items-center justify-center cursor-pointer"
-                          title="Quote"
-                        >
-                          <Quote className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-
-                      <textarea
-                        ref={commContentRef}
-                        rows={8} value={commContent} onChange={e => setCommContent(e.target.value)}
-                        placeholder="Detailed activity history, certificates, stories, or achievements..."
-                        className="w-full px-5 py-3.5 rounded-b-xl bg-zinc-50 dark:bg-white/5 border border-zinc-200 dark:border-white/10 border-t-0 focus:border-violet-500 focus:bg-white dark:focus:bg-white/[0.07] outline-none text-zinc-900 dark:text-white placeholder:text-zinc-400 dark:placeholder:text-zinc-500 text-sm transition-all duration-200 resize-y"
-                      />
-                    </div>
-                  ) : (
-                    <div className="w-full min-h-[220px] max-h-[360px] overflow-y-auto px-5 py-4 rounded-xl bg-zinc-50 dark:bg-white/[0.02] border border-zinc-200 dark:border-white/10 text-sm">
-                      {renderAdminMarkdownPreview(commContent)}
-                    </div>
-                  )}
-                  </div>
+                {/* Full-Width Rich Article Editor */}
+                <div className="lg:col-span-2 pt-2">
+                  <RichArticleEditor
+                    label="Rich Content / Details Page Markdown"
+                    value={commContent}
+                    onChange={setCommContent}
+                    placeholder="Tulis cerita kegiatan, peran, dokumentasi, atau sisipkan foto & video embed di sini..."
+                    isUploading={uploadingContentImage}
+                    onUploadImages={(files, insertAtCaret) =>
+                      uploadFilesList(files, "commContent", (url) => insertAtCaret(`\n![Image](${url})\n`))
+                    }
+                    onOpenGallery={(insertAtCaret) => {
+                      setOnSelectAsset(() => (url: string) => insertAtCaret(`\n![Image](${url})\n`));
+                      setIsAssetPickerOpen(true);
+                    }}
+                    onOpenPrompt={openCustomPrompt}
+                  />
                 </div>
 
                 {/* Community Dynamic Links Builder */}
@@ -5625,6 +4938,8 @@ export default function AdminDashboardClient({
           isOpen={isAssetPickerOpen}
           onClose={() => setIsAssetPickerOpen(false)}
           title="Select Existing Photo"
+          zIndexClass="z-[9400]"
+          dataLayer="submodal"
         >
           <div className="space-y-4">
             <p className="text-xs text-zinc-600 dark:text-zinc-400">Choose a photo from files you have previously uploaded to save storage space.</p>
@@ -5715,6 +5030,8 @@ export default function AdminDashboardClient({
           onClose={() => setPromptOpen(false)}
           title={promptTitle}
           maxWidthClass="max-w-md"
+          zIndexClass="z-[9400]"
+          dataLayer="submodal"
         >
           <form
             onSubmit={(e) => {
@@ -5767,6 +5084,8 @@ export default function AdminDashboardClient({
           onClose={() => setConfirmOpen(false)}
           title="Confirm Action"
           maxWidthClass="max-w-md"
+          zIndexClass="z-[9400]"
+          dataLayer="submodal"
         >
           <div className="space-y-6">
             <p className="text-xs sm:text-sm text-zinc-700 dark:text-zinc-300 leading-relaxed">
@@ -5798,104 +5117,6 @@ export default function AdminDashboardClient({
   );
 }
 
-function renderAdminMarkdownPreview(text: string) {
-  if (!text.trim()) {
-    return (
-      <div className="py-12 text-center text-zinc-400 dark:text-zinc-500 text-xs italic">
-        Belum ada konten artikel. Tulis di tab &quot;Write&quot; untuk melihat preview.
-      </div>
-    );
-  }
-
-  const lines = text.split("\n");
-  const listItems: React.ReactNode[] = [];
-  const elements: React.ReactNode[] = [];
-
-  const pushList = () => {
-    if (listItems.length > 0) {
-      elements.push(
-        <ul key={`list-${elements.length}`} className="list-disc pl-5 my-2 space-y-1 text-xs sm:text-sm text-zinc-700 dark:text-zinc-300">
-          {[...listItems]}
-        </ul>
-      );
-      listItems.length = 0;
-    }
-  };
-
-  const parseInlinePreview = (lineText: string) => {
-    const regex = /(\*\*.*?\*\*|\[.*?\]\(.*?\))/g;
-    const matches = lineText.split(regex);
-    return matches.map((part, i) => {
-      if (part.startsWith("**") && part.endsWith("**")) {
-        return <strong key={i} className="font-bold text-zinc-950 dark:text-white">{part.slice(2, -2)}</strong>;
-      } else if (part.startsWith("[") && part.includes("](") && part.endsWith(")")) {
-        const labelEnd = part.indexOf("]");
-        const urlStart = part.indexOf("(") + 1;
-        const label = part.substring(1, labelEnd);
-        const url = part.substring(urlStart, part.length - 1);
-        return (
-          <a key={i} href={url} target="_blank" rel="noopener noreferrer" className="text-violet-600 dark:text-violet-400 underline font-medium inline-flex items-center gap-0.5">
-            {label} ↗
-          </a>
-        );
-      }
-      return part;
-    });
-  };
-
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i].trim();
-    if (line.startsWith("### ")) {
-      pushList();
-      elements.push(<h3 key={i} className="text-sm sm:text-base font-bold mt-4 mb-2 text-zinc-950 dark:text-white">{parseInlinePreview(line.substring(4))}</h3>);
-    } else if (line.startsWith("## ")) {
-      pushList();
-      elements.push(<h2 key={i} className="text-base sm:text-lg font-bold mt-5 mb-2 text-zinc-950 dark:text-white border-b border-zinc-200 dark:border-white/10 pb-1">{parseInlinePreview(line.substring(3))}</h2>);
-    } else if (line.startsWith("# ")) {
-      pushList();
-      elements.push(<h1 key={i} className="text-lg sm:text-xl font-extrabold mt-6 mb-3 text-zinc-950 dark:text-white">{parseInlinePreview(line.substring(2))}</h1>);
-    } else if (line.startsWith("- ") || line.startsWith("* ")) {
-      listItems.push(<li key={i}>{parseInlinePreview(line.substring(2))}</li>);
-    } else if (line.startsWith("> ")) {
-      pushList();
-      elements.push(<blockquote key={i} className="border-l-2 border-violet-500 pl-3 italic text-zinc-600 dark:text-zinc-400 my-2 text-xs">{parseInlinePreview(line.substring(2))}</blockquote>);
-    } else if (line.startsWith("![") && line.includes("](") && line.endsWith(")")) {
-      pushList();
-      const alt = line.substring(2, line.indexOf("]"));
-      const url = line.substring(line.indexOf("(") + 1, line.length - 1);
-      const embedInfo = parseEmbedUrl(url);
-
-      if (embedInfo.isExternal && embedInfo.embedUrl) {
-        const isVertical = embedInfo.type === "instagram" || embedInfo.type === "tiktok";
-        elements.push(
-          <div key={i} className={`my-3 rounded-xl overflow-hidden border border-zinc-200 dark:border-white/10 ${isVertical ? "aspect-[9/16] max-w-[220px] mx-auto" : "aspect-video max-w-md mx-auto"} w-full bg-black/5`}>
-            <iframe src={embedInfo.embedUrl} title={alt} className="w-full h-full border-none" allowFullScreen />
-          </div>
-        );
-      } else if (embedInfo.type === "direct") {
-        elements.push(
-          <div key={i} className="my-3 rounded-xl overflow-hidden border border-zinc-200 dark:border-white/10 aspect-video max-w-md mx-auto w-full bg-black/5">
-            <video src={url} controls className="w-full h-full object-contain" />
-          </div>
-        );
-      } else {
-        elements.push(
-          <div key={i} className="my-3 rounded-xl overflow-hidden border border-zinc-200 dark:border-white/10 bg-zinc-100 dark:bg-white/5 p-1">
-            <img src={url} alt={alt} className="max-h-56 mx-auto object-contain rounded-lg" />
-          </div>
-        );
-      }
-    } else if (line === "") {
-      pushList();
-    } else {
-      pushList();
-      elements.push(<p key={i} className="text-zinc-700 dark:text-zinc-300 text-xs sm:text-sm leading-relaxed mb-2 font-normal">{parseInlinePreview(line)}</p>);
-    }
-  }
-  pushList();
-  return elements;
-}
-
 interface AdminEditModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -5903,6 +5124,8 @@ interface AdminEditModalProps {
   children: React.ReactNode;
   maxWidthClass?: string;
   closeOnBackdropClick?: boolean;
+  zIndexClass?: string;
+  dataLayer?: "modal" | "submodal";
 }
 
 let activeModalCount = 0;
@@ -5927,7 +5150,9 @@ function AdminEditModal({
   title, 
   children, 
   maxWidthClass = "max-w-2xl",
-  closeOnBackdropClick = false
+  closeOnBackdropClick = false,
+  zIndexClass = "z-[9000]",
+  dataLayer = "modal"
 }: AdminEditModalProps) {
   const [isPromptingClose, setIsPromptingClose] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -5946,6 +5171,9 @@ function AdminEditModal({
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        if (dataLayer === "modal" && document.querySelector('[data-modal-layer="submodal"]')) {
+          return;
+        }
         onCloseRef.current();
       }
     };
@@ -5955,7 +5183,7 @@ function AdminEditModal({
       unlockBodyScroll();
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [isOpen]);
+  }, [isOpen, dataLayer]);
 
   if (!isOpen || !mounted) return null;
 
@@ -5969,7 +5197,10 @@ function AdminEditModal({
   };
 
   const modalNode = (
-    <div className="fixed inset-0 z-[9000] flex items-center justify-center p-4">
+    <div
+      data-modal-layer={dataLayer}
+      className={`fixed inset-0 ${zIndexClass} flex items-center justify-center p-4`}
+    >
       {/* Backdrop - Soft dimmed overlay in light mode, deep dark in dark mode */}
       <div
         className="fixed inset-0 bg-zinc-950/40 dark:bg-black/80 backdrop-blur-md transition-opacity duration-300 cursor-default"
