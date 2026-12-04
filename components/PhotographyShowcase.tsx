@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { X, ZoomIn, Play } from "lucide-react";
+import { useState, useEffect, useRef, useMemo } from "react";
+import { motion } from "framer-motion";
+import { ZoomIn, Play } from "lucide-react";
 import Image from "next/image";
 import { parseEmbedUrl } from "@/lib/embedParser";
 import SectionHeader from "@/components/SectionHeader";
+import CoverflowLightbox, { type CoverflowSlide } from "@/components/CoverflowLightbox";
 
 interface Category {
   id: string;
@@ -96,7 +97,7 @@ const VideoCard = ({ video }: { video: Media }) => {
 
 export default function PhotographyShowcase({ initialMedia }: PhotographyShowcaseProps) {
   const [selectedTab, setSelectedTab] = useState("photography");
-  const [activePhoto, setActivePhoto] = useState<Media | null>(null);
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -112,6 +113,7 @@ export default function PhotographyShowcase({ initialMedia }: PhotographyShowcas
       const { slug, sectionId } = customEvent.detail;
       if (sectionId === "gallery") {
         setSelectedTab(slug);
+        setActiveIndex(null);
       }
     };
 
@@ -122,9 +124,43 @@ export default function PhotographyShowcase({ initialMedia }: PhotographyShowcas
   }, []);
 
   // Filter media files based on active tab
-  const filteredMedia = initialMedia.filter(
-    (item) => item.category?.slug === selectedTab
+  const filteredMedia = useMemo(
+    () => initialMedia.filter((item) => item.category?.slug === selectedTab),
+    [initialMedia, selectedTab]
   );
+
+  // Build Coverflow slides strictly scoped to the currently active category tab
+  const gallerySlides: CoverflowSlide[] = useMemo(() => {
+    return filteredMedia.map((item) => {
+      const [mediaUrl, userCoverUrl] = item.url.split("||");
+      const parsedMedia = parseEmbedUrl(mediaUrl);
+      const isExternal = parsedMedia.isExternal;
+      const isVideo =
+        item.category?.slug === "video-editing" ||
+        parsedMedia.type === "youtube" ||
+        parsedMedia.type === "vimeo" ||
+        parsedMedia.type === "instagram" ||
+        parsedMedia.type === "tiktok";
+      const isVerticalVideo =
+        isExternal && (parsedMedia.type === "instagram" || parsedMedia.type === "tiktok");
+
+      const thumbSrc = isExternal
+        ? userCoverUrl || parsedMedia.thumbnailUrl || ""
+        : userCoverUrl || (!isVideo ? mediaUrl : "");
+
+      return {
+        src: mediaUrl,
+        thumbSrc,
+        title: item.title,
+        subtitle: item.description || undefined,
+        badge: item.category?.name || "Creative Media",
+        isVideo,
+        isExternalVideo: isExternal,
+        embedUrl: parsedMedia.embedUrl || undefined,
+        isVerticalVideo,
+      };
+    });
+  }, [filteredMedia]);
 
   return (
     <section id="gallery" className="pt-16 pb-24 border-t border-zinc-200/80 dark:border-white/5 relative bg-transparent overflow-hidden">
@@ -146,7 +182,10 @@ export default function PhotographyShowcase({ initialMedia }: PhotographyShowcas
             return (
               <button
                 key={tab.slug}
-                onClick={() => setSelectedTab(tab.slug)}
+                onClick={() => {
+                  setSelectedTab(tab.slug);
+                  setActiveIndex(null);
+                }}
                 className={`relative px-4 sm:px-5 py-2 sm:py-2.5 rounded-full text-xs font-semibold tracking-wider uppercase transition-colors duration-300 flex items-center gap-2 cursor-pointer outline-none border ${
                   isSelected 
                     ? "border-transparent" 
@@ -221,7 +260,7 @@ export default function PhotographyShowcase({ initialMedia }: PhotographyShowcas
                           }}
                           onMouseEnter={() => setHoveredId(item.id)}
                           onMouseLeave={() => setHoveredId(null)}
-                          onClick={() => setActivePhoto(item)}
+                          onClick={() => setActiveIndex(rowIndex * 4 + index)}
                           className="group relative rounded-2xl overflow-hidden cursor-pointer border border-white/5 bg-zinc-950 hover:border-white/15 hover:shadow-xl hover:shadow-violet-950/10"
                         >
                           {isDirectVideo ? (
@@ -271,7 +310,7 @@ export default function PhotographyShowcase({ initialMedia }: PhotographyShowcas
 
             {/* Mobile Grid Layout (2 columns) */}
             <div className="grid grid-cols-2 gap-3 md:hidden">
-              {filteredMedia.map((item) => {
+              {filteredMedia.map((item, idx) => {
                 const [mediaUrl, userCoverUrl] = item.url.split("||");
                 const parsedMedia = parseEmbedUrl(mediaUrl);
                 const isExternalMedia = parsedMedia.isExternal;
@@ -285,7 +324,7 @@ export default function PhotographyShowcase({ initialMedia }: PhotographyShowcas
                 return (
                   <div
                     key={item.id}
-                    onClick={() => setActivePhoto(item)}
+                    onClick={() => setActiveIndex(idx)}
                     className="group relative rounded-xl overflow-hidden border border-white/5 bg-zinc-950 aspect-[4/3] cursor-pointer"
                   >
                     {isDirectVideo ? (
@@ -327,91 +366,14 @@ export default function PhotographyShowcase({ initialMedia }: PhotographyShowcas
         )}
       </div>
 
-      {/* Lightbox Overlay Modal */}
-      <AnimatePresence>
-        {activePhoto && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[100] bg-black/90 backdrop-blur-md flex items-center justify-center p-4 sm:p-10 cursor-zoom-out"
-            onClick={() => setActivePhoto(null)}
-          >
-            {/* Close Button */}
-            <button
-              className="absolute top-6 right-6 text-zinc-400 hover:text-white p-2 rounded-full bg-white/5 border border-white/5 transition-colors cursor-pointer"
-              onClick={() => setActivePhoto(null)}
-              aria-label="Close lightbox"
-            >
-              <X className="w-6 h-6" />
-            </button>
-
-            {/* Lightbox Image/Video Box Container */}
-            {(() => {
-              const [mediaUrl, userCoverUrl] = activePhoto.url.split("||");
-              const parsedMedia = parseEmbedUrl(mediaUrl);
-              const isExternal = parsedMedia.isExternal;
-              
-              const isVideo = activePhoto.category?.slug === "video-editing" || parsedMedia.type === "youtube" || parsedMedia.type === "vimeo" || parsedMedia.type === "instagram" || parsedMedia.type === "tiktok";
-              const isDirectVideo = isVideo && !isExternal;
-
-              // Instagram and TikTok embeds look better with portrait/vertical aspect ratio
-              const isVerticalEmbed = isExternal && (parsedMedia.type === "instagram" || parsedMedia.type === "tiktok");
-              const boxAspectClass = isExternal 
-                ? (isVerticalEmbed ? "aspect-[9/16] max-w-[340px] h-[75vh]" : "aspect-video")
-                : (isDirectVideo ? "aspect-video" : "aspect-[4/5] sm:aspect-auto sm:h-[70vh]");
-
-              return (
-                <motion.div
-                  initial={{ opacity: 0, scale: 0.95 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.95 }}
-                  transition={{ type: "spring", damping: 25, stiffness: 200 }}
-                  className={`relative max-w-5xl max-h-[75vh] w-full rounded-2xl overflow-hidden border border-white/10 bg-zinc-950 flex items-center justify-center ${boxAspectClass}`}
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  {isExternal && parsedMedia.embedUrl ? (
-                    <iframe
-                      src={parsedMedia.embedUrl}
-                      title={activePhoto.title}
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                      allowFullScreen
-                      className="w-full h-full border-none rounded-2xl"
-                    />
-                  ) : isDirectVideo ? (
-                    <video
-                      src={mediaUrl}
-                      controls
-                      autoPlay
-                      className="w-full h-full max-h-[70vh] rounded-2xl object-contain"
-                    />
-                  ) : (
-                    <Image
-                      src={mediaUrl}
-                      alt={activePhoto.title}
-                      fill
-                      sizes="100vw"
-                      className="object-contain"
-                      priority
-                    />
-                  )}
-                </motion.div>
-              );
-            })()}
-
-            {/* Image caption text footer */}
-            <div
-              className="absolute bottom-6 left-1/2 -translate-x-1/2 text-center max-w-md w-full px-4"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <h3 className="text-lg font-bold text-white">{activePhoto.title}</h3>
-              {activePhoto.description && (
-                <p className="text-zinc-400 text-sm mt-1 font-light">{activePhoto.description}</p>
-              )}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* Coverflow Stage Lightbox per active category */}
+      <CoverflowLightbox
+        slides={gallerySlides}
+        activeIndex={activeIndex}
+        onChangeIndex={setActiveIndex}
+        onClose={() => setActiveIndex(null)}
+        accent="rose"
+      />
     </section>
   );
 }

@@ -2,7 +2,12 @@ import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 import { ArrowLeft, Globe, Calendar, Tag, ShieldAlert, Play, Camera, FileText, Layout, Award } from "lucide-react";
 import React from "react";
-import { parseEmbedUrl } from "@/lib/embedParser";
+import { extractArticleGalleryImages } from "@/lib/articleMedia";
+import {
+  ArticleGalleryProvider,
+  ClickableFeaturedImage,
+  ArticleMarkdownRenderer,
+} from "@/components/ArticleMediaViewer";
 
 export const dynamic = "force-dynamic";
 
@@ -53,7 +58,15 @@ export default async function CredentialDetailPage({ params }: CredentialDetailP
     }
   }
 
+  const galleryImages = extractArticleGalleryImages(
+    credential.image,
+    credential.title,
+    credential.content
+  );
+  const hasFeaturedImage = Boolean(credential.image && credential.image.trim());
+
   return (
+    <ArticleGalleryProvider images={galleryImages} accent="amber">
     <div className="min-h-screen bg-[#f8f9fa] dark:bg-[#030303] text-zinc-900 dark:text-zinc-100 pb-24 pt-28 relative overflow-hidden transition-colors duration-400">
       {/* Background radial glow with amber tint */}
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-7xl h-[600px] bg-gradient-to-b from-amber-500/5 via-amber-600/0 to-transparent blur-[120px] pointer-events-none -z-10" />
@@ -85,15 +98,13 @@ export default async function CredentialDetailPage({ params }: CredentialDetailP
           </p>
         </div>
 
-        {/* Certificate Featured Image (If exists) */}
+        {/* Certificate Featured Image (Clickable Lightbox) */}
         {credential.image && (
-          <div className="rounded-3xl overflow-hidden border border-zinc-200/80 dark:border-white/5 bg-zinc-100 dark:bg-zinc-950 relative aspect-video w-full shadow-lg dark:shadow-2xl">
-            <img
-              src={credential.image}
-              alt={credential.title}
-              className="object-cover w-full h-full"
-            />
-          </div>
+          <ClickableFeaturedImage
+            src={credential.image}
+            alt={credential.title}
+            variant="card"
+          />
         )}
 
         {/* Grid Meta & Main Content */}
@@ -106,7 +117,10 @@ export default async function CredentialDetailPage({ params }: CredentialDetailP
             
             <div className="space-y-2">
               {credential.content ? (
-                parseMarkdown(credential.content)
+                <ArticleMarkdownRenderer
+                  content={credential.content}
+                  startImageIndex={hasFeaturedImage ? 1 : 0}
+                />
               ) : (
                 <p className="text-zinc-600 dark:text-zinc-400 text-sm sm:text-base font-light leading-relaxed">
                   No detailed background has been written for this credential yet. Please check the links on the side to verify this credential or certificate.
@@ -165,151 +179,8 @@ export default async function CredentialDetailPage({ params }: CredentialDetailP
         </div>
       </div>
     </div>
+    </ArticleGalleryProvider>
   );
-}
-
-// Simple dynamic inline elements compiler (bold text & links)
-function parseInline(text: string): React.ReactNode[] {
-  const regex = /(\*\*.*?\*\*|\[.*?\]\(.*?\))/g;
-  const matches = text.split(regex);
-
-  return matches.map((part, i) => {
-    if (part.startsWith("**") && part.endsWith("**")) {
-      return <strong key={i} className="font-semibold text-zinc-950 dark:text-white">{part.slice(2, -2)}</strong>;
-    } else if (part.startsWith("[") && part.includes("](") && part.endsWith(")")) {
-      const labelEnd = part.indexOf("]");
-      const urlStart = part.indexOf("(") + 1;
-      const label = part.substring(1, labelEnd);
-      const url = part.substring(urlStart, part.length - 1);
-      return (
-        <a 
-          key={i} 
-          href={url} 
-          target="_blank" 
-          rel="noopener noreferrer" 
-          className="text-amber-600 dark:text-amber-400 hover:text-amber-700 dark:hover:text-amber-300 underline font-medium inline-flex items-center gap-0.5 md:cursor-none"
-        >
-          {label} <span className="text-[10px]">&#8599;</span>
-        </a>
-      );
-    }
-    return part;
-  });
-}
-
-// Lightweight custom Markdown renderer
-function parseMarkdown(text: string | null) {
-  if (!text) return null;
-
-  const lines = text.split("\n");
-  const listItems: React.ReactNode[] = [];
-  const elements: React.ReactNode[] = [];
-
-  const pushList = () => {
-    if (listItems.length > 0) {
-      elements.push(
-        <ul key={`list-${elements.length}`} className="list-disc pl-6 my-4 space-y-2 text-zinc-700 dark:text-zinc-300 text-sm sm:text-base">
-          {[...listItems]}
-        </ul>
-      );
-      listItems.length = 0;
-    }
-  };
-
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i].trim();
-
-    if (line.startsWith("### ")) {
-      pushList();
-      elements.push(
-        <h3 key={`h3-${i}`} className="text-lg sm:text-xl font-bold mt-8 mb-3 text-zinc-950 dark:text-white tracking-tight">
-          {parseInline(line.substring(4))}
-        </h3>
-      );
-    } else if (line.startsWith("## ")) {
-      pushList();
-      elements.push(
-        <h2 key={`h2-${i}`} className="text-xl sm:text-2xl font-extrabold mt-10 mb-4 text-zinc-950 dark:text-white border-b border-zinc-200 dark:border-white/5 pb-2 tracking-tight">
-          {parseInline(line.substring(3))}
-        </h2>
-      );
-    } else if (line.startsWith("# ")) {
-      pushList();
-      elements.push(
-        <h1 key={`h1-${i}`} className="text-2xl sm:text-3xl font-extrabold mt-12 mb-6 text-zinc-950 dark:text-white tracking-tight">
-          {parseInline(line.substring(2))}
-        </h1>
-      );
-    } else if (line.startsWith("- ") || line.startsWith("* ")) {
-      listItems.push(
-        <li key={`li-${i}`} className="leading-relaxed font-light">
-          {parseInline(line.substring(2))}
-        </li>
-      );
-    } else if (line.startsWith("![") && line.includes("](") && line.endsWith(")")) {
-      pushList();
-      const altStart = 2;
-      const altEnd = line.indexOf("]");
-      const urlStart = line.indexOf("(") + 1;
-      const urlEnd = line.length - 1;
-      const alt = line.substring(altStart, altEnd);
-      const url = line.substring(urlStart, urlEnd);
-
-      const embedInfo = parseEmbedUrl(url);
-
-      if (embedInfo.isExternal && embedInfo.embedUrl) {
-        const isVertical = embedInfo.type === "instagram" || embedInfo.type === "tiktok";
-        const aspectClass = isVertical ? "aspect-[9/16] max-w-sm mx-auto" : "aspect-video";
-
-        elements.push(
-          <div key={`embed-${i}`} className={`my-8 rounded-2xl overflow-hidden border border-zinc-200/80 dark:border-white/5 bg-zinc-100 dark:bg-zinc-950/40 relative ${aspectClass} w-full flex items-center justify-center shadow-lg`}>
-            <iframe
-              src={embedInfo.embedUrl}
-              title={alt}
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-              allowFullScreen
-              className="w-full h-full border-none"
-            />
-          </div>
-        );
-      } else if (embedInfo.type === "direct") {
-        elements.push(
-          <div key={`video-${i}`} className="my-8 rounded-2xl overflow-hidden border border-zinc-200/80 dark:border-white/5 bg-zinc-100 dark:bg-zinc-950/40 relative aspect-video w-full flex items-center justify-center shadow-lg">
-            <video src={url} controls className="w-full h-full object-contain" />
-          </div>
-        );
-      } else {
-        elements.push(
-          <figure key={`img-${i}`} className="my-8 rounded-2xl overflow-hidden border border-zinc-200/80 dark:border-white/5 bg-zinc-100/50 dark:bg-zinc-950/40 relative w-full flex flex-col items-center justify-center shadow-md">
-            <img
-              src={url}
-              alt={alt}
-              className="w-full h-auto max-h-[650px] object-contain mx-auto rounded-2xl"
-              loading="lazy"
-            />
-            {alt && alt !== "Image" && alt !== "image" && alt !== "Gambar" && (
-              <figcaption className="text-xs text-zinc-500 dark:text-zinc-400 py-2 px-4 text-center font-normal w-full border-t border-zinc-200/60 dark:border-white/5 bg-zinc-100/40 dark:bg-white/[0.01]">
-                {alt}
-              </figcaption>
-            )}
-          </figure>
-        );
-      }
-    } else if (line === "") {
-      pushList();
-      elements.push(<div key={`space-${i}`} className="h-4" />);
-    } else {
-      pushList();
-      elements.push(
-        <p key={`p-${i}`} className="text-zinc-700 dark:text-zinc-300 text-sm sm:text-base leading-relaxed mb-6 font-light">
-          {parseInline(line)}
-        </p>
-      );
-    }
-  }
-
-  pushList();
-  return elements;
 }
 
 function getLinkIcon(iconType: string) {
