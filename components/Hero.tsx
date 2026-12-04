@@ -219,24 +219,6 @@ export default function Hero() {
         className="absolute bottom-1/4 right-1/4 w-[400px] h-[400px] bg-blue-600/5 dark:bg-blue-600/5 rounded-full blur-[120px] pointer-events-none z-0"
       />
 
-      {/* Giant Typographic Marquee */}
-      <div className="absolute top-1/3 left-0 w-full overflow-hidden pointer-events-none opacity-15 dark:opacity-20 select-none z-0">
-        <motion.div
-          animate={{ x: [0, -1000] }}
-          transition={{
-            ease: "linear",
-            duration: 35,
-            repeat: Infinity,
-          }}
-          className="flex whitespace-nowrap text-[8vw] font-black uppercase text-transparent tracking-tighter"
-          style={{ WebkitTextStroke: "1px rgba(120,120,120,0.15)" }}
-        >
-          <span>CREATOR • BUILDER • CONTRIBUTOR • DEBATER •&nbsp;</span>
-          <span>CREATOR • BUILDER • CONTRIBUTOR • DEBATER •&nbsp;</span>
-          <span>CREATOR • BUILDER • CONTRIBUTOR • DEBATER •&nbsp;</span>
-        </motion.div>
-      </div>
-      
       {/* Spotlight revealed background Grid Mesh */}
       <div 
         className="absolute inset-0 pointer-events-none z-0 bg-grid-pattern opacity-60"
