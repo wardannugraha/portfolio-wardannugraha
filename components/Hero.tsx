@@ -1,9 +1,18 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import dynamic from "next/dynamic";
 import { motion } from "framer-motion";
 import { ArrowDown, Code, Camera, BookOpen, Award, ArrowUpRight } from "lucide-react";
-import PlexusEffect from "@/components/PlexusEffect";
+
+const HeroThreeScene = dynamic(() => import("@/components/HeroThreeScene"), {
+  ssr: false,
+});
+
+const HeroHeadlineParticles = dynamic(
+  () => import("@/components/HeroHeadlineParticles"),
+  { ssr: false }
+);
 
 const ROTATING_WORDS = [
   "Modern Web Apps",
@@ -11,6 +20,9 @@ const ROTATING_WORDS = [
   "Cinematic Videos",
   "Creative Visuals",
 ];
+
+const HERO_LINE_1_WORDS = ["Bringing", "Digital"];
+const HERO_LINE_2_WORDS = ["Dreamscapes", "to", "Life,"];
 
 const badges = [
   { 
@@ -71,38 +83,38 @@ function BentoCard({ badge }: { badge: typeof badges[0] }) {
     >
       <div className="flip-card-inner w-full h-full">
         
-        {/* Front Face of Card */}
+        {/* Front Face of Card (True iOS Frosted Glass) */}
         <div 
           ref={cardRef}
           onMouseMove={handleMouseMove}
           onMouseLeave={handleMouseLeave}
-          className="flip-card-front absolute inset-0 p-3 sm:p-5 rounded-xl sm:rounded-2xl flex flex-col items-center justify-center text-center gap-1.5 sm:gap-3 bg-white/85 dark:bg-zinc-950/95 border border-zinc-200/80 dark:border-white/5 hover:border-zinc-300 dark:hover:border-white/10 shadow-sm dark:shadow-none transition-colors duration-300 overflow-hidden"
+          className="flip-card-front ios-glass absolute inset-0 p-3 sm:p-5 rounded-xl sm:rounded-2xl flex flex-col items-center justify-center text-center gap-1.5 sm:gap-3 hover:border-white/90 dark:hover:border-white/25 overflow-hidden"
         >
-          {/* Glare sheen overlay */}
+          {/* Specular glass glare overlay */}
           <div
             className="absolute inset-0 pointer-events-none transition-opacity duration-300"
             style={{
               opacity: glareCoords.opacity,
-              background: `radial-gradient(120px circle at ${glareCoords.x}px ${glareCoords.y}px, rgba(139, 92, 246, 0.12), transparent 80%)`,
+              background: `radial-gradient(160px circle at ${glareCoords.x}px ${glareCoords.y}px, rgba(255, 255, 255, 0.18), rgba(139, 92, 246, 0.10) 45%, transparent 80%)`,
             }}
           />
 
           <div className={`p-1.5 sm:p-3 rounded-lg sm:rounded-xl border ${badge.color}`}>
             <Icon className="w-4 h-4 sm:w-5 h-5" />
           </div>
-          <span className="font-bold text-xs sm:text-base text-zinc-900 dark:text-zinc-100 tracking-tight">{badge.name}</span>
-          <span className="text-[9px] sm:text-xs text-zinc-500 dark:text-zinc-400 font-normal">{badge.desc}</span>
+          <span className="font-bold text-xs sm:text-base text-zinc-900 dark:text-zinc-100 tracking-tight whitespace-nowrap">{badge.name}</span>
+          <span className="text-[9px] sm:text-xs text-zinc-600 dark:text-zinc-300 font-normal">{badge.desc}</span>
         </div>
 
         {/* Back Face of Card */}
-        <div className="flip-card-back absolute inset-0 p-3 sm:p-5 rounded-xl sm:rounded-2xl flex flex-col items-center justify-center text-center gap-1.5 sm:gap-3 bg-zinc-900 border border-white/10 hover:border-white/20 transition-colors duration-300">
-          <span className="text-[9px] sm:text-xs font-bold tracking-wider uppercase text-violet-400">
+        <div className="flip-card-back ios-glass absolute inset-0 p-3 sm:p-5 rounded-xl sm:rounded-2xl flex flex-col items-center justify-center text-center gap-1.5 sm:gap-3 border-violet-500/20 dark:border-white/20 hover:border-violet-500/35 dark:hover:border-white/30 overflow-hidden">
+          <span className="text-[9px] sm:text-xs font-bold tracking-wider uppercase text-violet-600 dark:text-violet-400">
             {badge.name}
           </span>
-          <p className="text-[8px] sm:text-xs text-zinc-300 leading-tight sm:leading-relaxed font-light px-1">
+          <p className="text-[8px] sm:text-xs text-zinc-700 dark:text-zinc-200 leading-tight sm:leading-relaxed font-normal px-1">
             {badge.backDesc}
           </p>
-          <span className="text-[8px] sm:text-[10px] text-violet-400 font-medium tracking-wide mt-1 group-hover:underline">
+          <span className="text-[8px] sm:text-[10px] text-violet-600 dark:text-sky-400 font-semibold tracking-wide mt-1 group-hover:underline">
             Explore Section &rarr;
           </span>
         </div>
@@ -113,8 +125,11 @@ function BentoCard({ badge }: { badge: typeof badges[0] }) {
 }
 
 export default function Hero() {
-  const sectionRef = useRef<HTMLDivElement>(null);
-  const [mouseCoords, setMouseCoords] = useState({ x: -1000, y: -1000 });
+  const sectionRef = useRef<HTMLElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const headlineWrapRef = useRef<HTMLDivElement>(null);
+  const headlineRef = useRef<HTMLHeadingElement>(null);
+  const [headlineSettled, setHeadlineSettled] = useState(false);
 
   // Dynamic Typewriter state
   const [currentWordIdx, setCurrentWordIdx] = useState(0);
@@ -149,15 +164,57 @@ export default function Hero() {
     return () => clearTimeout(timer);
   }, [displayText, isDeleting, currentWordIdx]);
 
-  // Tracking mouse movement across the Hero section to reveal the grid spotlights
-  const handleSectionMouseMove = (e: React.MouseEvent) => {
-    if (!sectionRef.current) return;
-    const rect = sectionRef.current.getBoundingClientRect();
-    setMouseCoords({
-      x: e.clientX - rect.left,
-      y: e.clientY - rect.top,
-    });
-  };
+  // Zero-rerender Grid Spotlight tracking
+  useEffect(() => {
+    const section = sectionRef.current;
+    const grid = gridRef.current;
+    if (!section || !grid) return;
+
+    const handleMove = (e: MouseEvent) => {
+      const rect = section.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      const mask = `radial-gradient(360px circle at ${x.toFixed(0)}px ${y.toFixed(0)}px, black 15%, transparent 100%)`;
+      grid.style.maskImage = mask;
+      grid.style.webkitMaskImage = mask;
+      grid.style.opacity = "0.55";
+
+      if (headlineRef.current) {
+        const words = Array.from(
+          headlineRef.current.querySelectorAll<HTMLElement>("[data-hero-word]")
+        );
+        const coords = words.map((word) => {
+          const wRect = word.getBoundingClientRect();
+          return {
+            x: (e.clientX - wRect.left).toFixed(1),
+            y: (e.clientY - wRect.top).toFixed(1),
+          };
+        });
+        words.forEach((word, i) => {
+          word.style.setProperty("--hx", `${coords[i].x}px`);
+          word.style.setProperty("--hy", `${coords[i].y}px`);
+        });
+      }
+    };
+
+    const handleLeave = () => {
+      grid.style.opacity = "0";
+      if (headlineRef.current) {
+        const words = headlineRef.current.querySelectorAll<HTMLElement>("[data-hero-word]");
+        words.forEach((word) => {
+          word.style.setProperty("--hx", "-999px");
+          word.style.setProperty("--hy", "-999px");
+        });
+      }
+    };
+
+    section.addEventListener("mousemove", handleMove);
+    section.addEventListener("mouseleave", handleLeave);
+    return () => {
+      section.removeEventListener("mousemove", handleMove);
+      section.removeEventListener("mouseleave", handleLeave);
+    };
+  }, []);
 
   const sentence = {
     hidden: { opacity: 1 },
@@ -186,12 +243,18 @@ export default function Hero() {
   return (
     <section 
       ref={sectionRef}
-      onMouseMove={handleSectionMouseMove}
-      className="relative min-h-screen flex items-center justify-center pt-28 pb-16 overflow-hidden bg-transparent"
+      className="relative min-h-screen flex items-center justify-center pt-24 pb-12 overflow-hidden bg-transparent"
     >
-      {/* Plexus Canvas Background */}
-      <PlexusEffect />
-      {/* Dynamic Aurora Blobs */}
+      {/* Interactive Three.js WebGL 3D Shader Sculpture */}
+      <HeroThreeScene containerRef={sectionRef} />
+
+      {/* Center Soft Contrast Vignette (focused behind headline so bottom glass cards refract full 3D glow) */}
+      <div
+        className="absolute inset-0 pointer-events-none z-[1] bg-[radial-gradient(ellipse_48%_36%_at_50%_37%,rgba(248,249,250,0.82)_0%,rgba(248,249,250,0.40)_48%,transparent_100%)] dark:bg-[radial-gradient(ellipse_48%_36%_at_50%_37%,rgba(3,3,3,0.78)_0%,rgba(3,3,3,0.38)_50%,transparent_100%)]"
+        aria-hidden="true"
+      />
+
+      {/* Dynamic Aurora Blobs + Lower Horizon Ribbon (gives frosted Bento glass rich light refraction) */}
       <motion.div
         animate={{
           x: [0, 60, -30, 0],
@@ -203,7 +266,7 @@ export default function Hero() {
           repeat: Infinity,
           ease: "easeInOut",
         }}
-        className="absolute top-1/4 left-1/4 w-[350px] h-[350px] bg-violet-600/5 dark:bg-violet-600/5 rounded-full blur-[100px] pointer-events-none z-0"
+        className="absolute top-1/4 left-1/4 w-[380px] h-[380px] bg-violet-600/12 dark:bg-violet-600/16 rounded-full blur-[110px] pointer-events-none z-0"
       />
       <motion.div
         animate={{
@@ -216,60 +279,106 @@ export default function Hero() {
           repeat: Infinity,
           ease: "easeInOut",
         }}
-        className="absolute bottom-1/4 right-1/4 w-[400px] h-[400px] bg-blue-600/5 dark:bg-blue-600/5 rounded-full blur-[120px] pointer-events-none z-0"
+        className="absolute bottom-1/4 right-1/4 w-[420px] h-[420px] bg-sky-500/12 dark:bg-blue-600/16 rounded-full blur-[120px] pointer-events-none z-0"
+      />
+      <div
+        className="absolute bottom-12 left-1/2 -translate-x-1/2 w-[min(92vw,58rem)] h-36 bg-gradient-to-r from-violet-500/18 via-fuchsia-500/14 to-sky-500/18 dark:from-violet-600/20 dark:via-indigo-500/15 dark:to-cyan-500/20 rounded-full blur-[70px] pointer-events-none z-0"
+        aria-hidden="true"
       />
 
       {/* Spotlight revealed background Grid Mesh */}
-      <div 
-        className="absolute inset-0 pointer-events-none z-0 bg-grid-pattern opacity-60"
-        style={{
-          maskImage: `radial-gradient(350px circle at ${mouseCoords.x}px ${mouseCoords.y}px, black 20%, transparent 100%)`,
-          WebkitMaskImage: `radial-gradient(350px circle at ${mouseCoords.x}px ${mouseCoords.y}px, black 20%, transparent 100%)`,
-        }}
+      <div
+        ref={gridRef}
+        className="absolute inset-0 pointer-events-none z-0 bg-grid-pattern opacity-0 transition-opacity duration-300"
       />
 
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center flex flex-col items-center">
+      <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center flex flex-col items-center">
         <motion.div
           variants={sentence}
           initial="hidden"
           animate="visible"
-          className="flex flex-col items-center gap-8"
+          className="w-full flex flex-col items-center gap-6 sm:gap-7"
         >
           {/* Role Category Eyebrow */}
           <motion.div variants={wordVariants} className="z-10">
-            <span className="text-[10px] sm:text-[11px] font-mono uppercase tracking-[0.24em] text-zinc-600 dark:text-zinc-400 bg-zinc-200/60 dark:bg-white/[0.04] border border-zinc-300/80 dark:border-white/10 px-4 py-1.5 rounded-full backdrop-blur-sm shadow-xs font-semibold">
+            <span className="text-[10px] sm:text-[11px] font-mono uppercase tracking-[0.24em] text-zinc-700 dark:text-zinc-200 ios-glass px-4 py-1.5 rounded-full font-semibold inline-block">
               Full-Stack Developer & Creative Designer
             </span>
           </motion.div>
 
           {/* Personal Identity Name (Refined Editorial Layout) */}
-          <motion.div variants={wordVariants} className="flex items-center gap-3 sm:gap-4 z-10 -mt-3">
-            <div className="h-px w-6 sm:w-10 bg-zinc-300 dark:bg-white/15" />
-            <p className="text-xs sm:text-sm font-semibold tracking-[0.16em] uppercase text-zinc-700 dark:text-zinc-300">
+          <motion.div variants={wordVariants} className="flex items-center gap-3 sm:gap-4 z-10 -mt-2">
+            <div className="h-px w-8 sm:w-12 bg-gradient-to-r from-transparent to-zinc-400 dark:to-white/25" />
+            <p className="text-xs sm:text-sm font-semibold tracking-[0.2em] uppercase text-zinc-800 dark:text-zinc-200">
               Wardan Nugraha Ahmad
             </p>
-            <div className="h-px w-6 sm:w-10 bg-zinc-300 dark:bg-white/15" />
+            <div className="h-px w-8 sm:w-12 bg-gradient-to-r from-zinc-400 dark:from-white/25 to-transparent" />
           </motion.div>
 
-          {/* Dynamic Headline (Natural Two-Line Flow without Layout Shift) */}
-          <motion.h1
-            variants={wordVariants}
-            className="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.22] text-zinc-950 dark:text-white z-10 max-w-4xl"
-          >
-            <span className="block">Bringing Digital Dreamscapes to Life,</span>
-            <span className="block mt-1 sm:mt-2 min-h-[1.25em]">
-              <span>Through </span>
-              <span className="text-violet-600 dark:text-violet-400">
-                {displayText || "\u00A0"}
+          {/* Dynamic Headline (Bold 3-Line Editorial Stack + Localized Cursor-Radius Particle Shatter) */}
+          <div ref={headlineWrapRef} className="relative w-full max-w-5xl z-10">
+            <HeroHeadlineParticles
+              sectionRef={sectionRef}
+              headlineWrapRef={headlineWrapRef}
+              headlineRef={headlineRef}
+              rotatingWords={ROTATING_WORDS}
+              currentWord={ROTATING_WORDS[currentWordIdx]}
+              displayText={displayText}
+              settled={headlineSettled}
+            />
+            <motion.h1
+              ref={headlineRef}
+              variants={wordVariants}
+              onAnimationComplete={() => setHeadlineSettled(true)}
+              className="w-full text-[clamp(1.32rem,5.4vw,3.75rem)] font-extrabold tracking-[-0.03em] leading-[1.22] text-zinc-950 dark:text-white drop-shadow-[0_2px_18px_rgba(248,249,250,0.85)] dark:drop-shadow-[0_6px_26px_rgba(0,0,0,0.95)]"
+            >
+              <span className="flex flex-nowrap items-baseline justify-center gap-x-[0.26em] whitespace-nowrap">
+                {HERO_LINE_1_WORDS.map((word) => (
+                  <span
+                    key={word}
+                    data-hero-word
+                    data-static-word={word}
+                    className="hero-kinetic-word inline-block pb-[0.14em] -mb-[0.14em] cursor-default"
+                  >
+                    {word}
+                  </span>
+                ))}
               </span>
-              <span className="inline-block w-[2.5px] sm:w-[3.5px] h-[0.85em] bg-violet-600 dark:bg-violet-400 ml-1 animate-pulse align-middle" />
-            </span>
-          </motion.h1>
+              <span className="flex flex-nowrap items-baseline justify-center gap-x-[0.26em] whitespace-nowrap mt-0.5 sm:mt-1">
+                {HERO_LINE_2_WORDS.map((word) => (
+                  <span
+                    key={word}
+                    data-hero-word
+                    data-static-word={word}
+                    className="hero-kinetic-word inline-block pb-[0.14em] -mb-[0.14em] cursor-default"
+                  >
+                    {word}
+                  </span>
+                ))}
+              </span>
+              <span className="flex flex-nowrap items-baseline justify-center whitespace-nowrap mt-0.5 sm:mt-1 min-h-[1.28em]">
+                <span
+                  data-hero-word
+                  data-through-word
+                  className="hero-kinetic-word inline-block pb-[0.14em] -mb-[0.14em] cursor-default mr-[0.26em]"
+                >
+                  Through
+                </span>
+                <span
+                  data-dynamic-word
+                  className="gradient-text-purple-blue inline-block pb-[0.14em] -mb-[0.14em] cursor-default"
+                >
+                  {displayText || "\u00A0"}
+                </span>
+                <span className="inline-block w-[2px] sm:w-[3.5px] h-[0.82em] bg-violet-600 dark:bg-sky-400 ml-1 animate-pulse self-center shadow-[0_0_10px_rgba(167,139,250,0.65)]" />
+              </span>
+            </motion.h1>
+          </div>
 
           {/* Professional Subheading */}
           <motion.p
             variants={wordVariants}
-            className="text-zinc-600 dark:text-zinc-400 text-sm sm:text-base md:text-lg max-w-2xl leading-relaxed font-light z-10"
+            className="text-zinc-700 dark:text-zinc-300 text-sm sm:text-base md:text-lg max-w-2xl leading-relaxed font-normal z-10 drop-shadow-[0_1px_8px_rgba(255,255,255,0.85)] dark:drop-shadow-[0_2px_14px_rgba(0,0,0,0.9)]"
           >
             Software developer & visual creator with enterprise full-stack experience.
             Architecting performant web platforms, refined user interfaces, and compelling visual media.
@@ -287,7 +396,7 @@ export default function Hero() {
             
             <a
               href="#about"
-              className="glass-card hover:bg-zinc-100 dark:hover:bg-white/10 text-zinc-900 dark:text-white font-medium px-8 py-3 rounded-xl transition-all hover:scale-[1.02] active:scale-[0.98] inline-flex items-center justify-center gap-2 cursor-pointer shadow-sm dark:shadow-none text-sm group"
+              className="ios-glass hover:scale-[1.02] active:scale-[0.98] hover:border-white/95 dark:hover:border-white/30 text-zinc-900 dark:text-white font-medium px-8 py-3 rounded-xl transition-all duration-300 inline-flex items-center justify-center gap-2 cursor-pointer text-sm group"
             >
               About My Profile
               <ArrowUpRight className="w-4 h-4 text-zinc-400 group-hover:text-zinc-900 dark:group-hover:text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
@@ -297,7 +406,7 @@ export default function Hero() {
           {/* Bento Badges (using 3D Flip Cards Y-Axis) */}
           <motion.div
             variants={wordVariants}
-            className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-5 w-full max-w-4xl mt-12 pt-8 border-t border-zinc-200 dark:border-white/5 z-10"
+            className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-5 w-full max-w-4xl mt-7 sm:mt-10 pt-6 sm:pt-7 border-t border-zinc-200 dark:border-white/5 z-10"
           >
             {badges.map((badge) => (
               <BentoCard key={badge.name} badge={badge} />

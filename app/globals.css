@@ -45,32 +45,65 @@ body {
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
 
-.glass-card {
-  background: rgba(255, 255, 255, 0.7);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(0, 0, 0, 0.07);
-  box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.03);
-  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-}
+@layer components {
+  .glass-card {
+    background: linear-gradient(155deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.48) 100%);
+    backdrop-filter: blur(22px) saturate(185%);
+    -webkit-backdrop-filter: blur(22px) saturate(185%);
+    border: 1px solid rgba(255, 255, 255, 0.75);
+    box-shadow:
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.9),
+      0 8px 28px -6px rgba(15, 23, 42, 0.08);
+    transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  }
 
-.glass-card:hover {
-  background: rgba(255, 255, 255, 0.95);
-  border-color: rgba(0, 0, 0, 0.15);
-  transform: translateY(-2px);
-  box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.08);
-}
+  .glass-card:hover {
+    background: linear-gradient(155deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.65) 100%);
+    border-color: rgba(255, 255, 255, 0.95);
+    transform: translateY(-2px);
+    box-shadow:
+      inset 0 1px 0 0 rgba(255, 255, 255, 1),
+      0 14px 34px -10px rgba(15, 23, 42, 0.12);
+  }
 
-.dark .glass-card {
-  background: rgba(255, 255, 255, 0.015);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  box-shadow: none;
-}
+  .dark .glass-card {
+    background: linear-gradient(155deg, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.025) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow:
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.22),
+      inset 0 -1px 0 0 rgba(0, 0, 0, 0.25),
+      0 10px 30px -10px rgba(0, 0, 0, 0.55);
+  }
 
-.dark .glass-card:hover {
-  background: rgba(255, 255, 255, 0.03);
-  border-color: rgba(255, 255, 255, 0.12);
-  box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.5);
+  .dark .glass-card:hover {
+    background: linear-gradient(155deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.045) 100%);
+    border-color: rgba(255, 255, 255, 0.24);
+    box-shadow:
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.32),
+      0 16px 36px -10px rgba(0, 0, 0, 0.7);
+  }
+
+  /* Native Apple iOS-style frosted Liquid Glass surface */
+  .ios-glass {
+    background: linear-gradient(155deg, rgba(248, 250, 252, 0.72) 0%, rgba(226, 232, 240, 0.54) 100%);
+    backdrop-filter: blur(16px) saturate(190%);
+    -webkit-backdrop-filter: blur(16px) saturate(190%);
+    border: 1px solid rgba(15, 23, 42, 0.12);
+    box-shadow:
+      inset 0 1.5px 0 0 rgba(255, 255, 255, 0.92),
+      inset 1px 0 0 0 rgba(255, 255, 255, 0.55),
+      0 10px 32px -8px rgba(15, 23, 42, 0.12);
+  }
+
+  .dark .ios-glass {
+    background: linear-gradient(155deg, rgba(24, 24, 34, 0.58) 0%, rgba(10, 10, 16, 0.68) 60%, rgba(8, 8, 12, 0.74) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    box-shadow:
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.28),
+      inset 1px 0 0 0 rgba(255, 255, 255, 0.10),
+      inset 0 -1px 0 0 rgba(0, 0, 0, 0.45),
+      0 12px 34px -8px rgba(0, 0, 0, 0.65);
+  }
 }
 
 .glass-modal {
@@ -137,6 +170,25 @@ body {
   -webkit-text-fill-color: transparent;
 }
 
+/* Interactive Cursor Shimmer Hero Typography */
+.hero-kinetic-word {
+  background-image:
+    radial-gradient(155px circle at var(--hx, -999px) var(--hy, -999px), rgba(2, 132, 199, 0.96) 0%, rgba(109, 40, 217, 0.85) 42%, transparent 78%),
+    linear-gradient(135deg, #09090b 0%, #475569 100%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.dark .hero-kinetic-word {
+  background-image:
+    radial-gradient(175px circle at var(--hx, -999px) var(--hy, -999px), rgba(56, 189, 248, 0.98) 0%, rgba(167, 139, 250, 0.88) 42%, transparent 78%),
+    linear-gradient(135deg, #ffffff 0%, #a1a1aa 100%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
 /* Smooth scrolling hook */
 html {
   scroll-behavior: smooth;
@@ -189,38 +241,78 @@ html {
   transform-style: preserve-3d;
 }
 
-/* 3D Card Flip CSS */
-.flip-card {
-  perspective: 1200px;
-}
+/* 3D Card Flip CSS (crossfades opacity & visibility past midpoint so backdrop-filter glass never bleeds front icon through back face) */
+@layer components {
+  .flip-card {
+    perspective: 1200px;
+  }
 
-.flip-card-inner {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  transition: transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
-  transform-style: preserve-3d;
-}
+  .flip-card-inner {
+    position: relative;
+    width: 100%;
+    height: 100%;
+  }
 
-.flip-card:hover .flip-card-inner {
-  transform: rotateY(180deg);
-}
+  .flip-card-front, .flip-card-back {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    -webkit-backface-visibility: hidden !important;
+    backface-visibility: hidden !important;
+  }
 
-.flip-card-front, .flip-card-back {
-  position: absolute;
-  width: 100%;
-  height: 100%;
-  -webkit-backface-visibility: hidden !important;
-  backface-visibility: hidden !important;
-  border-radius: 1rem;
-}
+  .flip-card-front {
+    transform: rotateY(0deg);
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transition:
+      transform 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 0.18s ease 0.16s,
+      visibility 0s linear 0s,
+      border-color 0.3s ease,
+      box-shadow 0.3s ease;
+  }
 
-.flip-card-front {
-  transform: rotateY(0deg) !important;
-}
+  .flip-card:hover .flip-card-front {
+    transform: rotateY(-180deg);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+      transform 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 0.16s ease 0.10s,
+      visibility 0s linear 0.26s,
+      border-color 0.3s ease,
+      box-shadow 0.3s ease;
+  }
 
-.flip-card-back {
-  transform: rotateY(180deg) !important;
+  .flip-card-back {
+    transform: rotateY(180deg);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+      transform 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 0.16s ease 0.08s,
+      visibility 0s linear 0.24s,
+      border-color 0.3s ease,
+      box-shadow 0.3s ease;
+  }
+
+  .flip-card:hover .flip-card-back {
+    transform: rotateY(0deg);
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transition:
+      transform 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 0.22s ease 0.16s,
+      visibility 0s linear 0s,
+      border-color 0.3s ease,
+      box-shadow 0.3s ease;
+  }
 }
 
 /* Hide scrollbars for chrome/safari/firefox/ie/edge */
