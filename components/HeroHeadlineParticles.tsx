@@ -22,6 +22,12 @@ interface TextParticle {
   size: number;
   seedAngle: number;
   seedColor: number;
+  seedPhase: number;
+  noiseFactor: number;
+  scatterMag: number;
+  driftFreq: number;
+  rotSpeed: number;
+  isShard: boolean;
   tone: "silver" | "accent";
 }
 
@@ -30,10 +36,9 @@ interface DynamicPhraseCache {
   charBounds: number[];
 }
 
-const CANVAS_BLEED = 36;
-const SHATTER_PUSH_RADIUS = 72;
-const MASK_INNER_RADIUS = 18;
-const MASK_OUTER_RADIUS = 62;
+const CANVAS_BLEED = 48;
+const SHATTER_PUSH_RADIUS = 88;
+const MASK_REACH_RADIUS = 62;
 
 /**
  * Localized Cursor-Radius Text Particle Shatter:
@@ -134,9 +139,15 @@ export default function HeroHeadlineParticles({
       y: hy,
       vx: 0,
       vy: 0,
-      size: 0.95 + Math.random() * 0.75,
+      size: 0.9 + Math.random() * 0.95,
       seedAngle: Math.random() * Math.PI * 2,
       seedColor: Math.random(),
+      seedPhase: Math.random() * Math.PI * 2,
+      noiseFactor: 0.78 + Math.random() * 0.68,
+      scatterMag: Math.random(),
+      driftFreq: 1.8 + Math.random() * 2.8,
+      rotSpeed: (Math.random() - 0.5) * 4.5,
+      isShard: Math.random() < 0.24,
       tone,
     });
 
@@ -293,39 +304,57 @@ export default function HeroHeadlineParticles({
 
     void sampleAll();
 
-    const applyMask = (active: boolean) => {
+    const applyMask = (active: boolean, nowSec: number) => {
+      const extStyle = h1El.style as CSSStyleDeclaration & { webkitMaskComposite?: string };
       if (!active) {
-        h1El.style.maskImage = "";
         h1El.style.webkitMaskImage = "";
+        h1El.style.maskImage = "";
+        extStyle.webkitMaskComposite = "";
+        h1El.style.maskComposite = "";
         return;
       }
-      const mask = `radial-gradient(circle at ${mouseX.toFixed(1)}px ${mouseY.toFixed(
-        1
-      )}px, transparent 0px, rgba(0,0,0,0.14) ${MASK_INNER_RADIUS}px, black ${MASK_OUTER_RADIUS}px)`;
-      h1El.style.maskImage = mask;
+
+      // Asymmetric jagged multi-lobe cutout (0% solid core leaves zero text ghost underneath)
+      const wobbleX = Math.sin(nowSec * 1.9) * 5;
+      const wobbleY = Math.cos(nowSec * 1.6) * 4;
+      const lobe1X = mouseX + 16 + wobbleX;
+      const lobe1Y = mouseY - 10 + wobbleY;
+      const lobe2X = mouseX - 18 - wobbleY * 0.8;
+      const lobe2Y = mouseY + 12 + wobbleX * 0.7;
+
+      const mask = [
+        `radial-gradient(46px 38px at ${mouseX.toFixed(1)}px ${mouseY.toFixed(1)}px, transparent 0px, transparent 34px, black 58px)`,
+        `radial-gradient(42px 30px at ${lobe1X.toFixed(1)}px ${lobe1Y.toFixed(1)}px, transparent 0px, transparent 22px, black 48px)`,
+        `radial-gradient(38px 44px at ${lobe2X.toFixed(1)}px ${lobe2Y.toFixed(1)}px, transparent 0px, transparent 22px, black 46px)`,
+      ].join(", ");
+
       h1El.style.webkitMaskImage = mask;
+      extStyle.webkitMaskComposite = "source-in";
+      h1El.style.maskImage = mask;
+      h1El.style.maskComposite = "intersect";
     };
 
-    const getParticleFill = (p: TextParticle, energy: number) => {
+    const getParticleFill = (p: TextParticle, energy: number, twinkle: number) => {
+      const alphaMod = (1 - energy * 0.16) * twinkle;
       if (p.tone === "accent") {
         if (isDark) {
           return p.seedColor > 0.5
-            ? `rgba(167, 139, 250, ${0.88 - energy * 0.2})`
-            : `rgba(56, 189, 248, ${0.90 - energy * 0.2})`;
+            ? `rgba(167, 139, 250, ${(0.92 * alphaMod).toFixed(3)})`
+            : `rgba(56, 189, 248, ${(0.94 * alphaMod).toFixed(3)})`;
         }
         return p.seedColor > 0.5
-          ? `rgba(124, 58, 237, ${0.88 - energy * 0.2})`
-          : `rgba(37, 99, 235, ${0.88 - energy * 0.2})`;
+          ? `rgba(124, 58, 237, ${(0.90 * alphaMod).toFixed(3)})`
+          : `rgba(37, 99, 235, ${(0.90 * alphaMod).toFixed(3)})`;
       }
 
       if (isDark) {
-        if (p.seedColor > 0.78) return `rgba(125, 211, 252, ${0.9 - energy * 0.22})`;
-        if (p.seedColor > 0.62) return `rgba(196, 181, 253, ${0.88 - energy * 0.22})`;
-        return `rgba(244, 244, 245, ${0.92 - energy * 0.22})`;
+        if (p.seedColor > 0.76) return `rgba(125, 211, 252, ${(0.94 * alphaMod).toFixed(3)})`;
+        if (p.seedColor > 0.58) return `rgba(196, 181, 253, ${(0.92 * alphaMod).toFixed(3)})`;
+        return `rgba(244, 244, 245, ${(0.95 * alphaMod).toFixed(3)})`;
       }
 
-      if (p.seedColor > 0.72) return `rgba(79, 70, 229, ${0.85 - energy * 0.2})`;
-      return `rgba(24, 24, 27, ${0.88 - energy * 0.2})`;
+      if (p.seedColor > 0.72) return `rgba(79, 70, 229, ${(0.88 * alphaMod).toFixed(3)})`;
+      return `rgba(24, 24, 27, ${(0.90 * alphaMod).toFixed(3)})`;
     };
 
     const stepGroup = (
@@ -333,7 +362,8 @@ export default function HeroHeadlineParticles({
       offsetX: number,
       offsetY: number,
       maxRelX: number | null,
-      dtScale: number
+      dtScale: number,
+      nowSec: number
     ): boolean => {
       let anyActive = false;
       const shockActive = clickAge >= 0 && clickAge < 0.85;
@@ -356,29 +386,44 @@ export default function HeroHeadlineParticles({
         const dx = worldHomeX - mouseX;
         const dy = worldHomeY - mouseY;
         const dist = Math.hypot(dx, dy);
+        const effectiveRadius = SHATTER_PUSH_RADIUS * p.noiseFactor;
 
-        if (pointerNearHeadline && dist < SHATTER_PUSH_RADIUS) {
-          const force = Math.pow(1 - dist / SHATTER_PUSH_RADIUS, 1.5);
+        if (pointerNearHeadline && dist < effectiveRadius) {
+          const rawFalloff = 1 - dist / effectiveRadius;
+          const force = Math.max(Math.pow(rawFalloff, 1.25), dist < MASK_REACH_RADIUS ? 0.34 : 0);
           const normX = dist > 0.01 ? dx / dist : Math.cos(p.seedAngle);
           const normY = dist > 0.01 ? dy / dist : Math.sin(p.seedAngle);
           const swirlX = -normY;
           const swirlY = normX;
 
-          // Combine outward burst + tangential micro-swirl + directional cursor wake
+          // Chaotic outward scatter + continuous buoyant eddy turbulence (stays alive even when cursor is still)
+          const eddyX =
+            Math.sin(nowSec * p.driftFreq + p.seedPhase) * (10 + p.scatterMag * 12) * force;
+          const eddyY =
+            Math.cos(nowSec * p.driftFreq * 0.84 + p.seedAngle) * (10 + p.scatterMag * 12) * force;
+
           const scatterX =
-            (normX * 30 + swirlX * 22 + Math.cos(p.seedAngle) * 18) * force +
-            mouseVx * 1.45 * force;
+            (normX * (24 + p.scatterMag * 28) +
+              swirlX * (16 + p.scatterMag * 18) +
+              Math.cos(p.seedAngle) * 34) *
+              force +
+            mouseVx * 1.65 * force +
+            eddyX;
           const scatterY =
-            (normY * 30 + swirlY * 22 + Math.sin(p.seedAngle) * 18) * force +
-            mouseVy * 1.45 * force;
+            (normY * (24 + p.scatterMag * 28) +
+              swirlY * (16 + p.scatterMag * 18) +
+              Math.sin(p.seedAngle) * 34) *
+              force +
+            mouseVy * 1.65 * force +
+            eddyY;
           const targetX = p.homeX + scatterX;
           const targetY = p.homeY + scatterY;
 
-          p.vx += (targetX - p.x) * 0.19 * dtScale;
-          p.vy += (targetY - p.y) * 0.19 * dtScale;
+          p.vx += (targetX - p.x) * 0.16 * dtScale;
+          p.vy += (targetY - p.y) * 0.16 * dtScale;
         } else {
-          p.vx += (p.homeX - p.x) * 0.12 * dtScale;
-          p.vy += (p.homeY - p.y) * 0.12 * dtScale;
+          p.vx += (p.homeX - p.x) * 0.13 * dtScale;
+          p.vy += (p.homeY - p.y) * 0.13 * dtScale;
         }
 
         // Synchronized expanding shockwave when clicking Hero
@@ -398,25 +443,44 @@ export default function HeroHeadlineParticles({
           }
         }
 
-        const damping = Math.pow(0.76, dtScale);
+        const damping = Math.pow(0.77, dtScale);
         p.vx *= damping;
         p.vy *= damping;
         p.x += p.vx;
         p.y += p.vy;
 
         const disp = Math.hypot(p.x - p.homeX, p.y - p.homeY);
-        const insideMaskZone = pointerNearHeadline && dist < MASK_OUTER_RADIUS + 8;
+        const insideFractureZone = pointerNearHeadline && dist < MASK_REACH_RADIUS;
 
-        if (disp > 0.35 || insideMaskZone) {
+        if (disp > 0.35 || insideFractureZone) {
           anyActive = true;
           const drawX = p.x + offsetX + CANVAS_BLEED;
           const drawY = p.y + offsetY + CANVAS_BLEED;
-          const energy = Math.min(disp / 48, 1);
+          const energy = Math.min(disp / 52, 1);
+          const twinkle =
+            energy > 0.08
+              ? 0.78 + 0.22 * Math.sin(nowSec * 5.2 + p.seedPhase * 6.0)
+              : 1;
 
-          ctx.fillStyle = getParticleFill(p, energy);
-          ctx.beginPath();
-          ctx.arc(drawX, drawY, p.size * (1 + energy * 0.42), 0, Math.PI * 2);
-          ctx.fill();
+          ctx.fillStyle = getParticleFill(p, energy, twinkle);
+          if (p.isShard && energy > 0.08) {
+            // Broken angular micro-shard chip
+            const s = p.size * (1.25 + energy * 0.65);
+            ctx.save();
+            ctx.translate(drawX, drawY);
+            ctx.rotate(p.seedAngle + nowSec * p.rotSpeed);
+            ctx.beginPath();
+            ctx.moveTo(0, -s);
+            ctx.lineTo(s * 0.85, s * 0.2);
+            ctx.lineTo(-s * 0.45, s * 0.95);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+          } else {
+            ctx.beginPath();
+            ctx.arc(drawX, drawY, p.size * (1 + energy * 0.42), 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
       }
 
@@ -424,6 +488,7 @@ export default function HeroHeadlineParticles({
     };
 
     const tick = (now: number) => {
+      const nowSec = now * 0.001;
       const elapsedSec = Math.min((now - lastTickMs) / 1000, 0.05);
       lastTickMs = now;
       const dtScale = Math.max(elapsedSec * 60, 0.25);
@@ -442,7 +507,9 @@ export default function HeroHeadlineParticles({
       ctx.clearRect(0, 0, wrapW + CANVAS_BLEED * 2, wrapH + CANVAS_BLEED * 2);
 
       let keepRunning = false;
-      keepRunning = stepGroup(staticParticlesRef.current, 0, 0, null, dtScale) || keepRunning;
+      keepRunning =
+        stepGroup(staticParticlesRef.current, 0, 0, null, dtScale, nowSec) ||
+        keepRunning;
 
       keepRunning =
         stepGroup(
@@ -450,7 +517,8 @@ export default function HeroHeadlineParticles({
           throughOriginXRef.current,
           throughOriginYRef.current,
           null,
-          dtScale
+          dtScale,
+          nowSec
         ) || keepRunning;
 
       const activeCache = dynamicCacheRef.current[currentWordRef.current];
@@ -466,15 +534,16 @@ export default function HeroHeadlineParticles({
             dynamicOriginXRef.current,
             dynamicOriginYRef.current,
             maxRelX,
-            dtScale
+            dtScale,
+            nowSec
           ) || keepRunning;
       }
 
       if (pointerNearHeadline || clickAge >= 0 || keepRunning) {
-        applyMask(pointerNearHeadline);
+        applyMask(pointerNearHeadline, nowSec);
         animId = requestAnimationFrame(tick);
       } else {
-        applyMask(false);
+        applyMask(false, nowSec);
         isRunning = false;
       }
     };
@@ -586,14 +655,14 @@ export default function HeroHeadlineParticles({
       section.removeEventListener("click", handleClick);
       window.removeEventListener("scroll", handleMouseLeave);
       window.removeEventListener("resize", handleResize);
-      applyMask(false);
+      applyMask(false, 0);
     };
   }, [settled, sectionRef, headlineWrapRef, headlineRef, rotatingWords]);
 
   return (
     <canvas
       ref={canvasRef}
-      className="pointer-events-none absolute -inset-9 z-20"
+      className="pointer-events-none absolute -inset-12 z-20"
       aria-hidden="true"
     />
   );
